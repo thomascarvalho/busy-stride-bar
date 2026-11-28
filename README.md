@@ -51,7 +51,7 @@ The back display spells each one out (`23.4 km`, `3 runs, 2h14, +210 m`), with t
 
 The stats are fetched when the app starts and every 10 minutes after that. When the server does not answer, the bar keeps the last stats on screen: an orange mark in the top right corner says they may be stale, and the back says when they are from. Without Wi-Fi the bar says NO WI-FI and checks again every 30 seconds.
 
-When a new activity comes in, the bar plays a short chime and shows it; a fanfare when it set a personal record.
+When a new activity comes in, the bar shows it. The app makes no sound.
 
 ## Settings
 
@@ -64,7 +64,6 @@ Changed on the bar (Apps, Stride Bar, Setup) or in its web interface. The app re
 | Yearly goal (km) | 0 to 50000 | 0 | 0 for no goal and no gauge |
 
 Strava's own goals are not available to other apps (its API has no route for them): set the same values here.
-| Sound | on/off | on | a chime when a new activity comes in, a fanfare with a personal record |
 | Auto rotate | on/off | off | go through the screens from the start |
 
 The app never changes the bar's volume.
@@ -103,7 +102,6 @@ pnpm app:run        # launches the app
 ```sh
 pnpm test           # unit tests, on Node, no bar needed
 pnpm typecheck
-pnpm sounds         # regenerates src/sounds/activity.snd and record.snd
 pnpm icons          # regenerates the two app icons in src/appmeta/
 pnpm screens        # redraws docs/screens.svg from the captures in screenshots/
 ```
@@ -112,7 +110,7 @@ With `BASE_URL = "demo"` in `src/config.ts` the app runs against a simulated ser
 
 | File | Role |
 | --- | --- |
-| `src/machine.ts` | the state machine: pairing, hello, loading, stats, offline, unlinking; events and timestamps in, state, one request and a sound out |
+| `src/machine.ts` | the state machine: pairing, hello, loading, stats, offline, unlinking; events and timestamps in, state and one request out |
 | `src/api.ts` | the calls to the server, with a timeout; statuses become replies |
 | `src/screens/` | state → elements for both displays, and when the picture next changes |
 | `src/storage.ts`, `src/settings.ts` | the device token and the last stats; the settings |
@@ -120,7 +118,7 @@ With `BASE_URL = "demo"` in `src/config.ts` the app runs against a simulated ser
 | `src/fonts.ts` | the width of every character in the fonts used, measured on the bar |
 | `src/demo.ts` | the simulated server and its data |
 | `src/painter.ts` | sends the bar only the elements that changed, one request at a time |
-| `src/main.ts` | wiring: input, the one timer, requests, sounds, cleanup on exit |
+| `src/main.ts` | wiring: input, the one timer, requests, cleanup on exit |
 | `shared/device.ts` | HTTP client for the bar |
 | `test/` | unit tests for everything above except `main.ts` and `device.ts` |
 

@@ -77,16 +77,12 @@ export type Event =
   /** Time for the next screen, while rotating. */
   | { type: "rotate" };
 
-/** A sound to play: a new activity, or one with a personal record. */
-export type Cue = "new_activity" | "new_pr";
-
 export interface Step {
   state: State;
   /** The request to send now, if any. */
   send: Request | null;
   /** What to store, when it changed. */
   save: Stored | null;
-  cue: Cue | null;
 }
 
 /**
@@ -168,10 +164,9 @@ function unlink(state: State, now: number): State {
 interface Outcome {
   state: State;
   save: boolean;
-  cue: Cue | null;
 }
 
-const only = (state: State): Outcome => ({ state, save: false, cue: null });
+const only = (state: State): Outcome => ({ state, save: false });
 
 /** A summary came in: kept, and if its last activity is new, announced on the last activity's screen. */
 function received(state: State, summary: Summary, now: number): Outcome {
@@ -183,8 +178,7 @@ function received(state: State, summary: Summary, now: number): Outcome {
   const fresh = id !== null && state.lastActivityId !== null && id !== state.lastActivityId;
   next = { ...next, lastActivityId: id ?? state.lastActivityId };
   if (fresh && next.view === "stats") next = { ...next, index: LAST_INDEX, shownAt: now };
-  const cue: Cue | null = !fresh ? null : (summary.last?.pr_count ?? 0) > 0 ? "new_pr" : "new_activity";
-  return { state: next, save: true, cue };
+  return { state: next, save: true };
 }
 
 /** A request went unanswered: maybe the Wi-Fi, which is checked at once. */
@@ -195,7 +189,7 @@ function unanswered(state: State, reply: Reply, now: number): State {
 function onReply(state: State, call: Call, reply: Reply, now: number): Outcome {
   if (call === "unlink") {
     if (reply.type === "unlinked" || reply.type === "unauthorized" || reply.type === "not_linked") {
-      return { state: unlink(state, now), save: true, cue: null };
+      return { state: unlink(state, now), save: true };
     }
     // Still linked: back to the question, which says it did not work.
     return only(unanswered(show({ ...state, unlinkFailed: true, dueAt: now + REFRESH_MS }, "confirm", now), reply, now));
@@ -204,7 +198,7 @@ function onReply(state: State, call: Call, reply: Reply, now: number): Outcome {
   if (reply.type === "unauthorized" || reply.type === "not_linked") {
     // During a pairing, the code's token is unknown or not linked yet: a new code. Once linked,
     // the account was unlinked from the backend: everything goes.
-    if (call === "summary") return { state: unlink(state, now), save: true, cue: null };
+    if (call === "summary") return { state: unlink(state, now), save: true };
     return only({ ...state, pairing: null, dueAt: now, failures: 0 });
   }
 
@@ -231,7 +225,7 @@ function onReply(state: State, call: Call, reply: Reply, now: number): Outcome {
         failures: 0,
         dueAt: now,
       };
-      return { state: show(linked, "hello", now), save: true, cue: null };
+      return { state: show(linked, "hello", now), save: true };
     }
     if (reply.type === "expired") return only({ ...state, pairing: null, dueAt: now, failures: 0 });
     // Pending, or a failure: the code stays on screen and the status is asked again.
@@ -286,36 +280,36 @@ export function step(state: State, event: Event, now: number): Step {
 
   if (event.type === "reply") {
     // Only the answer to the request on its way counts.
-    if (state.pending !== event.call) return { state, send: null, save: null, cue: null };
+    if (state.pending !== event.call) return { state, send: null, save: null };
     outcome = onReply({ ...state, pending: null }, event.call, event.reply, now);
   } else if (event.type === "wifi") {
-    if (state.pending !== "wifi") return { state, send: null, save: null, cue: null };
+    if (state.pending !== "wifi") return { state, send: null, save: null };
     outcome = only(onWifi({ ...state, pending: null }, event.connected, now));
   } else if (state.view === "confirm") {
     // Only the big button unlinks; every other key cancels.
     if (event.type === "start") outcome = only(show({ ...state, unlinkFailed: false, dueAt: now }, "unlinking", now));
     else if (event.type === "wheel" || event.type === "refresh") outcome = only(cancel(state, now));
   } else if (event.type === "unlink") {
-    if (state.token === null || (state.view !== "stats" && state.view !== "loading")) return { state, send: null, save: null, cue: null };
+    if (state.token === null || (state.view !== "stats" && state.view !== "loading")) return { state, send: null, save: null };
     outcome = only(show(state, "confirm", now));
   } else if (event.type === "start") {
-    if (state.view !== "stats") return { state, send: null, save: null, cue: null };
+    if (state.view !== "stats") return { state, send: null, save: null };
     outcome = only({ ...state, rotate: !state.rotate, shownAt: now });
   } else if (event.type === "rotate") {
-    if (state.view !== "stats" || !state.rotate || state.offline) return { state, send: null, save: null, cue: null };
+    if (state.view !== "stats" || !state.rotate || state.offline) return { state, send: null, save: null };
     outcome = only({ ...state, index: state.index + 1, shownAt: now });
   } else if (event.type === "wheel") {
-    if (state.view !== "stats" || state.offline) return { state, send: null, save: null, cue: null };
+    if (state.view !== "stats" || state.offline) return { state, send: null, save: null };
     outcome = only({ ...state, index: state.index + event.step, shownAt: now });
   } else if (event.type === "refresh") {
     // Only a linked bar has a summary to fetch; one already on its way will do. Offline, the
     // Wi-Fi is checked again at once instead.
-    if (state.token === null || state.view === "hello") return { state, send: null, save: null, cue: null };
+    if (state.token === null || state.view === "hello") return { state, send: null, save: null };
     outcome = only(state.offline ? { ...state, wifiAt: now } : { ...state, dueAt: now });
   }
 
   let next = onTime(outcome.state, now);
   const send = due(next, now);
   if (send !== null) next = { ...next, pending: send };
-  return { state: next, send, save: outcome.save ? stored(next) : null, cue: outcome.cue };
+  return { state: next, send, save: outcome.save ? stored(next) : null };
 }

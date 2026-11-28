@@ -5,15 +5,13 @@ import type { Sport } from "./api.ts";
 export type { Sport };
 
 /** Must match "version" in appmeta/settings.json. */
-export const SETTINGS_VERSION = 3;
+export const SETTINGS_VERSION = 4;
 export const SPORTS: readonly Sport[] = ["run", "ride", "all"];
 
 export interface Settings {
   sport: Sport;
   weeklyGoalKm: number;
   yearlyGoalKm: number;
-  /** A chime when a new activity comes in. */
-  sound: boolean;
   /** Go through the screens by themselves at startup. */
   autoRotate: boolean;
 }
@@ -24,7 +22,6 @@ export const DEFAULTS: Settings = {
   // No goal until the person sets one: a made-up goal means nothing to someone who runs 80 km a week.
   weeklyGoalKm: 0,
   yearlyGoalKm: 0,
-  sound: true,
   autoRotate: false,
 };
 
@@ -46,7 +43,6 @@ export function readSettings(values: Record<string, unknown> | null | undefined)
     sport: typeof sport === "string" && (SPORTS as readonly string[]).includes(sport) ? (sport as Sport) : DEFAULTS.sport,
     weeklyGoalKm: readInteger(stored["weekly_goal_km"], BOUNDS.weekly_goal_km, DEFAULTS.weeklyGoalKm),
     yearlyGoalKm: readInteger(stored["yearly_goal_km"], BOUNDS.yearly_goal_km, DEFAULTS.yearlyGoalKm),
-    sound: readBoolean(stored["sound"], DEFAULTS.sound),
     autoRotate: readBoolean(stored["auto_rotate"], DEFAULTS.autoRotate),
   };
 }

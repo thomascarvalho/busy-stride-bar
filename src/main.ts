@@ -1,11 +1,11 @@
-import { audioPlay, audioStop, displayClear, displayDraw, getAppSettings, getTime, getWifiConnected } from "@shared/device";
+import { displayClear, displayDraw, getAppSettings, getTime, getWifiConnected } from "@shared/device";
 import { call, type Fetch } from "./api.ts";
 import manifest from "./appmeta/manifest.json";
 import { localDay, offsetOf } from "./calendar.ts";
 import { BASE_URL, PAIR_ADDRESS } from "./config.ts";
 import { demoBackend } from "./demo.ts";
 import { toAction } from "./input.ts";
-import { boot, step, wakeAt, type Cue, type Event, type Request, type State } from "./machine.ts";
+import { boot, step, wakeAt, type Event, type Request, type State } from "./machine.ts";
 import { Painter } from "./painter.ts";
 import { frame } from "./screens/app.ts";
 import { DEFAULTS, readSettings, SETTINGS_VERSION, type Settings } from "./settings.ts";
@@ -13,11 +13,9 @@ import { StoredValue } from "./storage.ts";
 
 const APP = manifest.id;
 
-/** What the device answers when asked to clear elements it is not showing, or to stop a sound when none plays. */
+/** What the device answers when asked to clear elements it is not showing. */
 const ALREADY_GONE = "HTTP 400";
-const NOTHING_PLAYING = "HTTP 410";
 
-const SOUNDS: Record<Cue, string> = { new_activity: "sounds/activity.snd", new_pr: "sounds/record.snd" };
 
 /** How long after a draw the device did not take the frame is sent again. */
 const RETRY_MS = 1000;
@@ -136,16 +134,7 @@ function send(event: Event): void {
     if (error !== undefined) report("saving", error);
   }
   if (result.send !== null) request(result.send);
-  if (result.cue !== null) play(result.cue);
   paint(now);
-}
-
-function play(cue: Cue): void {
-  console.info(`${APP}: ${cue}${settings.sound ? "" : ", sound off"}`);
-  if (!settings.sound) return;
-  audioPlay(APP, SOUNDS[cue], (error) => {
-    if (error !== undefined) report(`sound ${cue}`, error);
-  });
 }
 
 function request(what: Request): void {
@@ -180,9 +169,6 @@ function stop(): void {
   if (retryTimer !== undefined) clearTimeout(retryTimer);
   retryTimer = undefined;
   painter.stop();
-  audioStop(APP, (error) => {
-    if (error !== undefined && error !== NOTHING_PLAYING) report("stopping the sound", error);
-  });
   displayClear(APP, undefined, (error) => {
     if (error !== undefined) report("clear on exit", error);
   });
@@ -236,7 +222,7 @@ function main(): void {
     if (action.type === "start") send({ type: "start" });
   });
 
-  // Nothing starts before the settings are in: a chime must not sneak out while the sound is off.
+  // Nothing starts before the settings are in: the sport decides what the summary counts.
   void loadSettings().then(() => {
     if (stopped) return;
     state = { ...state, rotate: settings.autoRotate };

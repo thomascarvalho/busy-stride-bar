@@ -8,7 +8,7 @@ const fields = file.fields;
 
 test("settings.ts follows appmeta/settings.json", () => {
   assert.equal(file.version, SETTINGS_VERSION);
-  assert.deepEqual(Object.keys(fields), ["sport", "weekly_goal_km", "yearly_goal_km", "sound", "auto_rotate"]);
+  assert.deepEqual(Object.keys(fields), ["sport", "weekly_goal_km", "yearly_goal_km", "auto_rotate"]);
   assert.equal(fields.sport.default, DEFAULTS.sport);
   assert.deepEqual(
     fields.sport.options.map((o: { value: string }) => o.value),
@@ -19,7 +19,6 @@ test("settings.ts follows appmeta/settings.json", () => {
   for (const key of ["weekly_goal_km", "yearly_goal_km"] as const) {
     assert.deepEqual({ min: fields[key].min, max: fields[key].max }, BOUNDS[key]);
   }
-  assert.equal(fields.sound.default, DEFAULTS.sound);
   assert.equal(fields.auto_rotate.default, DEFAULTS.autoRotate);
 });
 
@@ -29,14 +28,12 @@ test("stored settings are read field by field, with the defaults for anything el
     sport: "ride",
     weekly_goal_km: 120,
     yearly_goal_km: 99_999,
-    sound: false,
     auto_rotate: true,
   });
   assert.deepEqual(read, {
     sport: "ride",
     weeklyGoalKm: 120,
     yearlyGoalKm: 50_000,
-    sound: false,
     autoRotate: true,
   });
   assert.equal(readSettings({ sport: "swim" }).sport, "run");

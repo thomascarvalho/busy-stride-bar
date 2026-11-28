@@ -17,7 +17,6 @@ class Bar {
   now = 1_000_000;
   sent: Request[] = [];
   saved: unknown[] = [];
-  cues: string[] = [];
 
   constructor(stored = EMPTY) {
     this.state = boot(stored, this.now);
@@ -28,7 +27,6 @@ class Bar {
     this.state = result.state;
     if (result.send !== null) this.sent.push(result.send);
     if (result.save !== null) this.saved.push(result.save);
-    if (result.cue !== null) this.cues.push(result.cue);
   }
 
   tick() {
@@ -46,7 +44,6 @@ class Bar {
     const result = step(this.state, { type: "wifi", connected }, this.now);
     this.state = result.state;
     if (result.send !== null) this.sent.push(result.send);
-    this.cues.push(...(result.cue === null ? [] : [result.cue]));
   }
 
   press(event: "refresh" | "wheel") {
@@ -273,21 +270,20 @@ test("OK fetches the summary now, and not twice at once", () => {
   assert.equal(pairing.take(), undefined, "nothing to refresh while pairing");
 });
 
-test("a new activity chimes and shows the last activity; the first summary does not", () => {
+test("a new activity shows the last activity; the first summary does not", () => {
   const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
   bar.reply({ type: "summary", summary: SUMMARY });
-  assert.deepEqual(bar.cues, [], "nothing to compare the first one with");
+  assert.equal(bar.state.index, 0, "no jump to the last activity");
   assert.equal(bar.state.lastActivityId, SUMMARY.last!.id);
 
   bar.wait();
   bar.reply({ type: "summary", summary: SUMMARY });
-  assert.deepEqual(bar.cues, [], "same activity");
+  assert.equal(bar.state.index, 0, "no jump to the last activity");
 
   const newer = { ...SUMMARY, last: { ...SUMMARY.last!, id: "777" } };
   bar.wait();
   bar.reply({ type: "summary", summary: newer });
-  // The demo's last run set two PRs: the record sound.
-  assert.deepEqual(bar.cues, ["new_pr"]);
+  assert.equal(bar.state.index, 5, "the last activity's screen");
   assert.equal(bar.state.index, 5, "the last activity's screen");
   assert.equal(bar.state.shownAt, bar.now);
   assert.equal((bar.saved[bar.saved.length - 1] as { last_activity_id: string }).last_activity_id, "777");
@@ -301,7 +297,7 @@ test("a new activity chimes and shows the last activity; the first summary does 
 test("a stored last activity is compared with the first summary after launch", () => {
   const bar = new Bar({ device_token: OLD, last_activity_id: "old", last_summary: SUMMARY });
   bar.reply({ type: "summary", summary: { ...SUMMARY, last: { ...SUMMARY.last!, pr_count: 0 } } });
-  assert.deepEqual(bar.cues, ["new_activity"], "no PR: the plain chime");
+  assert.equal(bar.state.index, 5, "the last activity's screen");
 });
 
 test("pairing again forgets the last activity: no chime for the new account's first summary", () => {
@@ -311,7 +307,7 @@ test("pairing again forgets the last activity: no chime for the new account's fi
   bar.wait();
   bar.reply({ type: "linked", firstname: "Sam" });
   bar.reply({ type: "summary", summary: SUMMARY });
-  assert.deepEqual(bar.cues, []);
+  assert.equal(bar.state.index, 0, "no jump to the last activity");
 });
 
 test("unlinking: OK held asks, the big button confirms, DELETE, then a new pairing with nothing kept", () => {
