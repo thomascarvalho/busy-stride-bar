@@ -12,7 +12,8 @@ export const REFRESH_MS = 10 * 60_000;
 /** While the Wi-Fi is down, it is checked again this often. */
 export const WIFI_MS = 30_000;
 
-export type View = "loading" | "pairing" | "hello" | "stats";
+/** `confirm` asks before unlinking the bar, `unlinking` waits for the backend to do it. */
+export type View = "loading" | "pairing" | "hello" | "stats" | "confirm" | "unlinking";
 
 /** A request to the backend, or to the bar itself for the state of its Wi-Fi. */
 export type Request = Call | "wifi";
@@ -50,8 +51,15 @@ export interface State {
   wifiAt: number | null;
   /** The Wi-Fi is down: no request to the backend until it is back. */
   offline: boolean;
-  /** Which stats screen is up. */
+  /**
+   * Which stats screen is up, counted without bound: the screens are taken modulo their number,
+   * which changes when the race screen comes and goes.
+   */
   index: number;
+  /** The screens go by themselves. */
+  rotate: boolean;
+  /** The last unlinking did not go through. */
+  unlinkFailed: boolean;
 }
 
 export type Event =
@@ -60,8 +68,14 @@ export type Event =
   /** The bar's Wi-Fi: up, down, or null when the bar could not tell. */
   | { type: "wifi"; connected: boolean | null }
   | { type: "wheel"; step: 1 | -1 }
-  /** OK: fetch the summary now. */
-  | { type: "refresh" };
+  /** OK: fetch the summary now; on the confirmation, cancel. */
+  | { type: "refresh" }
+  /** OK held: ask to unlink the bar. */
+  | { type: "unlink" }
+  /** The big button: auto rotation on or off; on the confirmation, unlink. */
+  | { type: "start" }
+  /** Time for the next screen, while rotating. */
+  | { type: "rotate" };
 
 /** A sound to play. */
 export type Cue = "new_activity";
@@ -75,9 +89,11 @@ export interface Step {
   cue: Cue | null;
 }
 
-/** The stats screens the wheel goes through. */
-export const STATS = ["week", "year", "last"] as const;
+/** The stats screens the wheel goes through; the race screen comes last, when there is a race. */
+export const STATS = ["week", "year", "last", "race"] as const;
 export type StatsScreen = (typeof STATS)[number];
+/** Where the last activity is, whether or not the race screen is there. */
+const LAST_INDEX = 2;
 
 /** Waits after failures in a row: 5 s, 10 s, 20 s... up to `max`. */
 export function backoff(failures: number, first: number, max: number): number {
@@ -92,7 +108,7 @@ export function stored(state: State): Stored {
 }
 
 /** The state at launch, from what was stored: the last stats at once if there are some. */
-export function boot(saved: Stored, now: number): State {
+export function boot(saved: Stored, now: number, rotate = false): State {
   const token = saved.device_token;
   return {
     view: token === null ? "pairing" : saved.last_summary === null ? "loading" : "stats",
@@ -110,12 +126,14 @@ export function boot(saved: Stored, now: number): State {
     wifiAt: null,
     offline: false,
     index: 0,
+    rotate,
+    unlinkFailed: false,
   };
 }
 
 /** The request the state calls for next: the summary once linked, else the pairing's status, else a new code. */
 export function wanted(state: State): Call {
-  if (state.token !== null) return "summary";
+  if (state.token !== null) return state.view === "unlinking" ? "unlink" : "summary";
   return state.pairing === null ? "pair" : "status";
 }
 
@@ -138,7 +156,7 @@ function show(state: State, view: View, now: number): State {
 /** Back to a new pairing, with nothing kept from the account the bar was linked to. */
 function unlink(state: State, now: number): State {
   return show(
-    { ...state, token: null, summary: null, summaryAt: 0, lastActivityId: null, pairing: null, dueAt: now, failures: 0, index: 0 },
+    { ...state, token: null, summary: null, summaryAt: 0, lastActivityId: null, pairing: null, dueAt: now, failures: 0, index: 0, unlinkFailed: false },
     "pairing",
     now,
   );
@@ -161,7 +179,7 @@ function received(state: State, summary: Summary, now: number): Outcome {
   // The first summary after pairing, or ever, has nothing to compare with: it announces nothing.
   const fresh = id !== null && state.lastActivityId !== null && id !== state.lastActivityId;
   next = { ...next, lastActivityId: id ?? state.lastActivityId };
-  if (fresh && next.view === "stats") next = { ...next, index: STATS.indexOf("last"), shownAt: now };
+  if (fresh && next.view === "stats") next = { ...next, index: LAST_INDEX, shownAt: now };
   return { state: next, save: true, cue: fresh ? "new_activity" : null };
 }
 
@@ -171,6 +189,14 @@ function unanswered(state: State, reply: Reply, now: number): State {
 }
 
 function onReply(state: State, call: Call, reply: Reply, now: number): Outcome {
+  if (call === "unlink") {
+    if (reply.type === "unlinked" || reply.type === "unauthorized" || reply.type === "not_linked") {
+      return { state: unlink(state, now), save: true, cue: null };
+    }
+    // Still linked: back to the question, which says it did not work.
+    return only(unanswered(show({ ...state, unlinkFailed: true, dueAt: now + REFRESH_MS }, "confirm", now), reply, now));
+  }
+
   if (reply.type === "unauthorized" || reply.type === "not_linked") {
     // During a pairing, the code's token is unknown or not linked yet: a new code. Once linked,
     // the account was unlinked from the backend: everything goes.
@@ -209,9 +235,18 @@ function onReply(state: State, call: Call, reply: Reply, now: number): Outcome {
     return only(unanswered({ ...state, failures, dueAt: now + pairing.pollMs }, reply, now));
   }
 
-  if (reply.type === "summary") return received(state, reply.summary, now);
-  const failures = state.failures + 1;
-  return only(unanswered({ ...state, failures, dueAt: now + backoff(failures, SUMMARY_RETRY.first, SUMMARY_RETRY.max) }, reply, now));
+  const outcome: Outcome =
+    reply.type === "summary"
+      ? received(state, reply.summary, now)
+      : only(
+          unanswered(
+            { ...state, failures: state.failures + 1, dueAt: now + backoff(state.failures + 1, SUMMARY_RETRY.first, SUMMARY_RETRY.max) },
+            reply,
+            now,
+          ),
+        );
+  // A summary that was on its way when the unlinking was confirmed does not hold the unlinking back.
+  return state.view === "unlinking" ? { ...outcome, state: { ...outcome.state, dueAt: now } } : outcome;
 }
 
 function onWifi(state: State, connected: boolean | null, now: number): State {
@@ -219,6 +254,11 @@ function onWifi(state: State, connected: boolean | null, now: number): State {
   if (connected === false) return { ...state, offline: true, wifiAt: now + WIFI_MS };
   // Up, or the bar could not tell: the backend is tried again, at once if the bar was offline.
   return { ...state, offline: false, wifiAt: null, dueAt: state.offline ? now : state.dueAt };
+}
+
+/** Leaves the confirmation for the screen it came from. */
+function cancel(state: State, now: number): State {
+  return show({ ...state, unlinkFailed: false }, state.summary === null ? "loading" : "stats", now);
 }
 
 /** Moves the clock on: the hello ends, a code expires. */
@@ -247,9 +287,22 @@ export function step(state: State, event: Event, now: number): Step {
   } else if (event.type === "wifi") {
     if (state.pending !== "wifi") return { state, send: null, save: null, cue: null };
     outcome = only(onWifi({ ...state, pending: null }, event.connected, now));
+  } else if (state.view === "confirm") {
+    // Only the big button unlinks; every other key cancels.
+    if (event.type === "start") outcome = only(show({ ...state, unlinkFailed: false, dueAt: now }, "unlinking", now));
+    else if (event.type === "wheel" || event.type === "refresh") outcome = only(cancel(state, now));
+  } else if (event.type === "unlink") {
+    if (state.token === null || (state.view !== "stats" && state.view !== "loading")) return { state, send: null, save: null, cue: null };
+    outcome = only(show(state, "confirm", now));
+  } else if (event.type === "start") {
+    if (state.view !== "stats") return { state, send: null, save: null, cue: null };
+    outcome = only({ ...state, rotate: !state.rotate, shownAt: now });
+  } else if (event.type === "rotate") {
+    if (state.view !== "stats" || !state.rotate || state.offline) return { state, send: null, save: null, cue: null };
+    outcome = only({ ...state, index: state.index + 1, shownAt: now });
   } else if (event.type === "wheel") {
     if (state.view !== "stats" || state.offline) return { state, send: null, save: null, cue: null };
-    outcome = only({ ...state, index: (state.index + event.step + STATS.length) % STATS.length, shownAt: now });
+    outcome = only({ ...state, index: state.index + event.step, shownAt: now });
   } else if (event.type === "refresh") {
     // Only a linked bar has a summary to fetch; one already on its way will do. Offline, the
     // Wi-Fi is checked again at once instead.

@@ -5,7 +5,8 @@ import { dateOf, dayNumber } from "../src/calendar.ts";
 import { measured } from "../src/fonts.ts";
 import { crowds, inside } from "../src/screens/common.ts";
 import { pairingFrame, pairingPage } from "../src/screens/pairing.ts";
-import { displayName, helloFrame, waitingFrame } from "../src/screens/messages.ts";
+import { confirmFrame, displayName, helloFrame, unlinkingFrame, waitingFrame } from "../src/screens/messages.ts";
+import { raceFrame, raceText } from "../src/screens/race.ts";
 import { lastFrame, lastPages, weekFrame, yearFrame, yearPace, type StatsView } from "../src/screens/stats.ts";
 import { DEFAULT_GOALS, type LastActivity, type Summary } from "../src/summary.ts";
 
@@ -169,6 +170,27 @@ test("hello, loading and retrying fit the front", () => {
     for (const failures of [0, 1, 4]) assertLayout(waitingFrame(what, failures, 20_000), `${what} ${failures}`);
   }
   assert.equal(frontTexts(waitingFrame("loading", 2, 15_000))[0]!.text, "RETRYING");
+});
+
+test("the race screen fits, whatever the name and the days left", () => {
+  for (const name of ["", "Paris Marathon", "UTMB", "Marathon de Paris - Schneider Electric", "Ironman 70.3 Nice", "10K", "Séries à Fontainebleau"]) {
+    for (const left of [0, 1, 9, 42, 134, 999, 1500]) {
+      assertLayout(raceFrame({ name, day: TODAY + left }, TODAY, ["help"]), `race "${name}" in ${left} days`);
+    }
+  }
+  const texts = (name: string, left: number) => frontTexts(raceFrame({ name, day: TODAY + left }, TODAY, [])).map((el) => el.text);
+  assert.deepEqual(texts("UTMB", 112), ["112", "days", "RACE", "UTMB"]);
+  assert.deepEqual(texts("", 1), ["1", "day", "RACE", "TO GO"]);
+  assert.deepEqual(texts("Paris Marathon", 0), ["RACE DAY"]);
+  const long = frontTexts(raceFrame({ name: "Marathon de Paris", day: TODAY + 134 }, TODAY, [])).find((el) => el.id === "context")!;
+  assert.equal(long.text, "MARATHON DE PARIS");
+  assert.ok(long.scroll_rate! > 0);
+  assert.equal(raceText("Séries à Fontainebleau!"), "SERIES A FONTAINEBLEAU");
+});
+
+test("the confirmation fits", () => {
+  for (const failed of [false, true]) assertLayout(confirmFrame(failed), `confirm ${failed}`);
+  assertLayout(unlinkingFrame(), "unlinking");
 });
 
 test("displayName keeps what the fonts can draw", () => {

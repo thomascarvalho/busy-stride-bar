@@ -62,7 +62,11 @@ export function demoBackend(now: () => number, today: () => number): Fetch {
       const linked = pairedAt !== null && now() - pairedAt >= DEMO_LINK_MS;
       return Promise.resolve(reply(200, linked ? { status: "linked", firstname: "Alex" } : { status: "pending" }));
     }
-    if (path.startsWith("/bar/summary")) return Promise.resolve(reply(200, demoSummary(today())));
+    if (path.startsWith("/bar/summary")) return Promise.resolve(reply(200, path.endsWith("=ride") ? demoRide(today()) : demoSummary(today())));
+    if (init.method === "DELETE" && path === "/bar/device") {
+      pairedAt = null;
+      return Promise.resolve(reply(204));
+    }
     return Promise.resolve(reply(404, { error: "not_found" }));
   };
 }

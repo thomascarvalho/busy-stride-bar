@@ -10,7 +10,6 @@ import { Painter } from "./painter.ts";
 import { frame } from "./screens/app.ts";
 import { DEFAULTS, readSettings, SETTINGS_VERSION, type Settings } from "./settings.ts";
 import { StoredValue } from "./storage.ts";
-import { DEFAULT_GOALS } from "./summary.ts";
 
 const APP = manifest.id;
 
@@ -51,6 +50,8 @@ let stopped = false;
 let drawnAt = Date.now();
 /** How long after `drawnAt` the picture changes by itself. */
 let changesIn = Infinity;
+/** How long after `drawnAt` the next screen is due, while rotating. */
+let rotatesIn = Infinity;
 
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -85,8 +86,16 @@ function settled(what: string, error: string | undefined): void {
 function paint(now: number): void {
   if (stopped) return;
   drawnAt = now;
-  const shown = frame(state, { now, today: localDay(now, offsetMinutes), offsetMinutes, address: PAIR_ADDRESS, goals: DEFAULT_GOALS });
+  const shown = frame(state, {
+    now,
+    today: localDay(now, offsetMinutes),
+    offsetMinutes,
+    address: PAIR_ADDRESS,
+    goals: { weeklyKm: settings.weeklyGoalKm, yearlyKm: settings.yearlyGoalKm },
+    race: settings.raceDay === null ? null : { name: settings.raceName, day: settings.raceDay },
+  });
   changesIn = shown.msUntilChange;
+  rotatesIn = shown.msUntilRotate;
   painter.paint(shown.elements);
   schedule();
 }
@@ -102,13 +111,14 @@ function schedule(): void {
   if (stopped) return;
 
   const now = Date.now();
-  const at = Math.min(drawnAt + changesIn, wakeAt(state));
+  const rotateAt = drawnAt + rotatesIn;
+  const at = Math.min(drawnAt + changesIn, wakeAt(state), rotateAt);
   if (!Number.isFinite(at)) return;
 
   tickTimer = setTimeout(
     () => {
       tickTimer = undefined;
-      send({ type: "tick" });
+      send(Date.now() >= rotateAt ? { type: "rotate" } : { type: "tick" });
     },
     Math.max(MIN_TIMER_MS, at - now + CLOCK_STEP_MS),
   );
@@ -149,8 +159,8 @@ function request(what: Request): void {
     );
     return;
   }
-  const token = what === "summary" ? state.token : what === "status" ? (state.pairing?.token ?? null) : null;
-  void call(backend, BASE_URL, what, token).then((reply) => {
+  const token = what === "summary" || what === "unlink" ? state.token : what === "status" ? (state.pairing?.token ?? null) : null;
+  void call(backend, BASE_URL, what, token, settings.sport).then((reply) => {
     if (reply.type === "failed") console.info(`${APP}: ${what} failed: ${reply.reason}`);
     send({ type: "reply", call: what, reply });
   });
@@ -222,10 +232,16 @@ function main(): void {
     }
     if (action.type === "wheel") send(action);
     if (action.type === "ok") send({ type: "refresh" });
+    if (action.type === "ok_long") send({ type: "unlink" });
+    if (action.type === "start") send({ type: "start" });
   });
 
   // Nothing starts before the settings are in: a chime must not sneak out while the sound is off.
-  void loadSettings().then(() => send({ type: "tick" }));
+  void loadSettings().then(() => {
+    if (stopped) return;
+    state = { ...state, rotate: settings.autoRotate };
+    send({ type: "tick" });
+  });
   void loadOffset();
 }
 

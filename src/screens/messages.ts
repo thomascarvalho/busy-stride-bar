@@ -63,3 +63,21 @@ export function offlineFrame(): DisplayElement[] {
     ...back("OFFLINE", "No Wi-Fi", "Checking again every 30 s", ["OK: check now   Back: quit"]),
   ];
 }
+
+/** OK held: the bar asks before it forgets the account. */
+export function confirmFrame(failed: boolean): DisplayElement[] {
+  return [
+    text("front", "message", "UNLINK?", "bold", COLORS.accent, 36, 0, "top_mid"),
+    text("front", "hint", failed ? "NO REPLY. RETRY?" : "BUTTON: YES", "tiny", COLORS.dim, 36, 12, "center"),
+    ...back(
+      "UNLINK?",
+      failed ? "That did not go through" : "Unlink this bar from Strava",
+      "It forgets your account and pairs again",
+      ["Button: unlink", "Wheel or OK: cancel   Back: quit"],
+    ),
+  ];
+}
+
+export function unlinkingFrame(): DisplayElement[] {
+  return [...centred("message", ["UNLINKING"], COLORS.dim), ...back("UNLINK", "Unlinking this bar", "One moment", ["Back: quit"])];
+}

@@ -212,7 +212,7 @@ test("the wheel turns the stats screens, in a loop, and nothing else", () => {
     bar.state = step(bar.state, { type: "wheel", step: step_ }, bar.now).state;
     return bar.state.index;
   };
-  assert.deepEqual([turn(1), turn(1), turn(1), turn(-1)], [1, 2, 0, 2]);
+  assert.deepEqual([turn(1), turn(1), turn(1), turn(-1)], [1, 2, 3, 2]);
 
   const pairing = new Bar();
   assert.equal(step(pairing.state, { type: "wheel", step: 1 }, pairing.now).state.index, 0);
@@ -311,4 +311,71 @@ test("pairing again forgets the last activity: no chime for the new account's fi
   bar.reply({ type: "linked", firstname: "Sam" });
   bar.reply({ type: "summary", summary: SUMMARY });
   assert.deepEqual(bar.cues, []);
+});
+
+test("unlinking: OK held asks, the big button confirms, DELETE, then a new pairing with nothing kept", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: SUMMARY.last!.id, last_summary: SUMMARY });
+  bar.reply({ type: "summary", summary: SUMMARY });
+  const press = (event: "unlink" | "start" | "refresh") => {
+    const result = step(bar.state, { type: event }, bar.now);
+    bar.state = result.state;
+    if (result.send !== null) bar.sent.push(result.send);
+    if (result.save !== null) bar.saved.push(result.save);
+  };
+
+  press("unlink");
+  assert.equal(bar.state.view, "confirm");
+  press("refresh");
+  assert.equal(bar.state.view, "stats", "OK cancels");
+  press("unlink");
+  bar.press("wheel");
+  assert.equal(bar.state.view, "stats", "the wheel cancels");
+  assert.equal(bar.state.index, 0, "and does not turn the screens");
+
+  press("unlink");
+  press("start");
+  assert.equal(bar.state.view, "unlinking");
+  assert.equal(bar.take(), "unlink");
+  bar.reply({ type: "failed", reason: "HTTP 500" });
+  assert.equal(bar.state.view, "confirm");
+  assert.equal(bar.state.unlinkFailed, true);
+  assert.equal(bar.state.token, OLD, "still linked");
+
+  press("start");
+  assert.equal(bar.take(), "unlink");
+  bar.reply({ type: "unlinked" });
+  assert.equal(bar.state.view, "pairing");
+  assert.deepEqual(bar.saved[bar.saved.length - 1], EMPTY);
+  assert.equal(bar.take(), "pair");
+});
+
+test("unlinking waits for a request already on its way", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
+  assert.equal(bar.state.pending, "summary");
+  bar.state = step(bar.state, { type: "unlink" }, bar.now).state;
+  bar.state = step(bar.state, { type: "start" }, bar.now).state;
+  assert.equal(bar.state.pending, "summary");
+  bar.reply({ type: "summary", summary: SUMMARY });
+  assert.equal(bar.state.view, "unlinking", "the summary does not bring the stats back");
+  assert.equal(bar.take(), "unlink");
+});
+
+test("no unlinking before the bar is linked", () => {
+  const bar = new Bar();
+  assert.equal(step(bar.state, { type: "unlink" }, bar.now).state.view, "pairing");
+});
+
+test("the big button turns rotation on and off; rotating moves on one screen", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
+  assert.equal(bar.state.rotate, false);
+  assert.equal(step(bar.state, { type: "rotate" }, bar.now).state.index, 0, "not rotating");
+  bar.state = step(bar.state, { type: "start" }, bar.now).state;
+  assert.equal(bar.state.rotate, true);
+  bar.now += 8000;
+  bar.state = step(bar.state, { type: "rotate" }, bar.now).state;
+  assert.equal(bar.state.index, 1);
+  assert.equal(bar.state.shownAt, bar.now);
+  bar.state = step(bar.state, { type: "start" }, bar.now).state;
+  assert.equal(bar.state.rotate, false);
+  assert.equal(boot(EMPTY, 0, true).rotate, true);
 });

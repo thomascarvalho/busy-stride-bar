@@ -17,6 +17,8 @@ export type Reply =
   | { type: "linked"; firstname: string }
   | { type: "expired" }
   | { type: "summary"; summary: Summary }
+  /** DELETE /bar/device went through. */
+  | { type: "unlinked" }
   | { type: "unauthorized" }
   | { type: "not_linked" }
   /**
@@ -75,19 +77,29 @@ export function readSummaryReply(status: number, body: unknown): Reply {
   return summary === null ? failed("bad summary") : { type: "summary", summary };
 }
 
-export type Call = "pair" | "status" | "summary";
+/** DELETE /bar/device: 204. A 401 means the backend no longer knows the device, which is what was asked. */
+export function readUnlink(status: number): Reply {
+  if (status === 204 || status === 200 || status === 401) return { type: "unlinked" };
+  return failed(`HTTP ${status}`);
+}
 
-const ROUTES: Record<Call, { method: string; path: string; read: (status: number, body: unknown) => Reply }> = {
-  pair: { method: "POST", path: "/pair", read: readPair },
-  status: { method: "GET", path: "/pair/status", read: readStatus },
-  summary: { method: "GET", path: "/bar/summary?sport=run", read: readSummaryReply },
+export type Call = "pair" | "status" | "summary" | "unlink";
+
+/** Which activities the summary counts. */
+export type Sport = "run" | "ride" | "all";
+
+const ROUTES: Record<Call, { method: string; path: (sport: Sport) => string; read: (status: number, body: unknown) => Reply }> = {
+  pair: { method: "POST", path: () => "/pair", read: readPair },
+  status: { method: "GET", path: () => "/pair/status", read: readStatus },
+  summary: { method: "GET", path: (sport) => `/bar/summary?sport=${sport}`, read: readSummaryReply },
+  unlink: { method: "DELETE", path: () => "/bar/device", read: readUnlink },
 };
 
 /**
  * Makes one call and always resolves, exactly once, with a reply: never rejects. After
  * `TIMEOUT_MS` the call counts as failed, and a late answer is dropped.
  */
-export function call(fetch: Fetch, base: string, what: Call, token: string | null): Promise<Reply> {
+export function call(fetch: Fetch, base: string, what: Call, token: string | null, sport: Sport = "run"): Promise<Reply> {
   const route = ROUTES[what];
   const headers: Record<string, string> = { Accept: "application/json" };
   if (token !== null) headers.Authorization = `Bearer ${token}`;
@@ -102,7 +114,7 @@ export function call(fetch: Fetch, base: string, what: Call, token: string | nul
     };
     const timer = setTimeout(() => finish({ type: "failed", reason: `no reply in ${TIMEOUT_MS / 1000} s`, network: true }), TIMEOUT_MS);
 
-    fetch(`${base}${route.path}`, { method: route.method, headers })
+    fetch(`${base}${route.path(sport)}`, { method: route.method, headers })
       .then(async (res) => {
         const text = await res.text();
         let body: unknown = null;

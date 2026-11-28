@@ -1,10 +1,11 @@
 // What both displays show for a state of the machine, and when that picture next changes. Pure.
 
 import type { DisplayElement } from "@shared/device";
-import { STATS, type State } from "../machine.ts";
+import { STATS, type State, type StatsScreen } from "../machine.ts";
 import type { Goals } from "../summary.ts";
 import { box, COLORS, FRONT } from "./common.ts";
-import { helloFrame, offlineFrame, waitingFrame } from "./messages.ts";
+import { confirmFrame, helloFrame, offlineFrame, unlinkingFrame, waitingFrame } from "./messages.ts";
+import { raceFrame, raceShown, type Race } from "./race.ts";
 import { pairingFrame, pairingPage } from "./pairing.ts";
 import { lastFrame, lastPages, weekFrame, yearFrame } from "./stats.ts";
 
@@ -15,7 +16,12 @@ export interface Shown {
   elements: DisplayElement[];
   /** Milliseconds until the picture changes by itself; Infinity when it does not. */
   msUntilChange: number;
+  /** While rotating, milliseconds until the next screen is due; Infinity otherwise. */
+  msUntilRotate: number;
 }
+
+/** Each screen stays this long while rotating; the last activity, long enough for all its pages. */
+export const ROTATE_MS = 8000;
 
 export interface Context {
   now: number;
@@ -26,6 +32,17 @@ export interface Context {
   /** What the pairing screen tells people to open. */
   address: string;
   goals: Goals;
+  race: Race | null;
+}
+
+/** The stats screens there are today: the race one only until the race is over. */
+export function screensFor(race: Race | null, today: number): StatsScreen[] {
+  return STATS.filter((screen) => screen !== "race" || raceShown(race, today));
+}
+
+/** Which of them `index` points at: the index runs without bound, in both directions. */
+export function screenAt(index: number, screens: readonly StatsScreen[]): StatsScreen {
+  return screens[((index % screens.length) + screens.length) % screens.length]!;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -59,33 +76,41 @@ function indicator(state: State): DisplayElement[] {
   return [];
 }
 
-const still = (elements: DisplayElement[]): Shown => ({ elements, msUntilChange: Infinity });
+const still = (elements: DisplayElement[]): Shown => ({ elements, msUntilChange: Infinity, msUntilRotate: Infinity });
 
-export function frame(state: State, { now, today, offsetMinutes, address, goals }: Context): Shown {
+export function frame(state: State, { now, today, offsetMinutes, address, goals, race }: Context): Shown {
   if (state.offline) return still(offlineFrame());
+  if (state.view === "confirm") return still(confirmFrame(state.unlinkFailed));
+  if (state.view === "unlinking") return still(unlinkingFrame());
   if (state.view === "hello") return still(helloFrame(state.firstname));
 
   if (state.view === "pairing") {
     const pairing = state.pairing;
     if (pairing === null) return retrying("pairing", state, now);
     const { page, msLeft } = pairingPage(now - pairing.since, address);
-    return { elements: pairingFrame(pairing.code, address, page), msUntilChange: msLeft };
+    return { elements: pairingFrame(pairing.code, address, page), msUntilChange: msLeft, msUntilRotate: Infinity };
   }
 
   if (state.view === "loading" || state.summary === null) return retrying("loading", state, now);
 
   const status = statusLine(state, now, offsetMinutes);
-  const help = ["Wheel: next   OK: refresh   Back: quit", ...(status === "" ? [] : [status])];
+  const help = ["Wheel: next   OK: refresh   Back: quit", `Button: auto ${state.rotate ? "(on)" : "(off)"}   Hold OK: unlink`, status];
   const view = { summary: state.summary, goals, today, help };
-  const screen = STATS[state.index]!;
-  if (screen === "week") return still([...weekFrame(view), ...indicator(state)]);
-  if (screen === "year") return still([...yearFrame(view), ...indicator(state)]);
-
+  const screen = screenAt(state.index, screensFor(race, today));
   const ms = now - state.shownAt;
+  const rotateIn = (stay: number) => (state.rotate ? Math.max(0, stay - ms) : Infinity);
+
+  if (screen === "week") return { elements: [...weekFrame(view), ...indicator(state)], msUntilChange: Infinity, msUntilRotate: rotateIn(ROTATE_MS) };
+  if (screen === "year") return { elements: [...yearFrame(view), ...indicator(state)], msUntilChange: Infinity, msUntilRotate: rotateIn(ROTATE_MS) };
+  if (screen === "race" && race !== null) {
+    return { elements: [...raceFrame(race, today, help), ...indicator(state)], msUntilChange: Infinity, msUntilRotate: rotateIn(ROTATE_MS) };
+  }
+
   const pages = lastPages(state.summary.last).length;
   return {
     elements: [...lastFrame(view, Math.floor(ms / PAGE_MS)), ...indicator(state)],
     msUntilChange: pages < 2 ? Infinity : PAGE_MS - (ms % PAGE_MS),
+    msUntilRotate: rotateIn(Math.max(ROTATE_MS, pages * PAGE_MS)),
   };
 }
 
@@ -95,5 +120,5 @@ function retrying(what: "loading" | "pairing", state: State, now: number): Shown
   const elements = waitingFrame(what, state.failures, left);
   if (state.failures === 0 || state.pending !== null || left <= 0) return still(elements);
   // The back counts down in whole seconds.
-  return { elements, msUntilChange: left % 1000 === 0 ? 1000 : left % 1000 };
+  return { elements, msUntilChange: left % 1000 === 0 ? 1000 : left % 1000, msUntilRotate: Infinity };
 }

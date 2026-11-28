@@ -64,7 +64,7 @@ export function span(element: TextElement): { from: number; to: number } {
 export function rows(element: TextElement): { top: number; bottom: number } {
   const glyphs = GLYPH_ROWS[element.font];
   if (glyphs === undefined) throw new Error(`no rows for the ${element.font} font`);
-  if (element.align?.startsWith("mid")) {
+  if (element.align?.startsWith("mid") || element.align === "center") {
     if (element.font !== "tiny") throw new Error(`mid alignment measured for tiny only, not ${element.font}`);
     // A `tiny` text centred on y lights rows y - 2 to y + 1, its descenders y + 2.
     return { top: element.y - 2, bottom: element.y + 2 };
@@ -148,16 +148,19 @@ export function gauge(value: number, goal: number, color: string): DisplayElemen
   return elements;
 }
 
-/** The back's layout: a big title, a value line, a detail line and up to two lines of help. */
+/** The back's layout: a big title, a value line, a detail line and up to three lines of help. */
 export function back(title: string, value: string, detail: string, help: readonly string[]): DisplayElement[] {
   const elements: DisplayElement[] = [
-    text("back", "b_title", title, "extra_large", BACK_BRIGHT, BACK.left, 4, "top_left"),
-    text("back", "b_value", value, "bold", BACK_BRIGHT, BACK.left, 30, "top_left"),
-    text("back", "b_detail", detail, "small", BACK_DIM, BACK.left, 46, "top_left"),
+    text("back", "b_title", title, "extra_large", BACK_BRIGHT, BACK.left, 0, "top_left"),
+    text("back", "b_value", value, "bold", BACK_BRIGHT, BACK.left, 18, "top_left"),
   ];
-  help.slice(0, 2).forEach((line, i) => elements.push(text("back", `b_help${i}`, line, "tiny", BACK_DIM, BACK.left, 62 + i * 10, "top_left")));
+  if (detail !== "") elements.push(text("back", "b_detail", detail, "small", BACK_DIM, BACK.left, 32, "top_left"));
+  help
+    .filter((line) => line !== "")
+    .slice(0, 3)
+    .forEach((line, i) => elements.push(text("back", `b_help${i}`, line, "tiny", BACK_DIM, BACK.left, 48 + i * 10, "top_left")));
   return elements;
 }
 
 /** The help on the back of every stats screen, for now. */
-export const STATS_HELP: readonly string[] = ["Wheel: next screen   OK: refresh", "Back: quit"];
+export const STATS_HELP: readonly string[] = ["Wheel: next   OK: refresh   Back: quit"];

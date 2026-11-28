@@ -1,12 +1,59 @@
 {
   "format_version": 1,
-  "version": 1,
+  "version": 2,
   "fields": {
+    "sport": {
+      "type": "enum",
+      "label": "Sport",
+      "description": "The activities the stats count.",
+      "default": "run",
+      "options": [
+        { "value": "run", "label": "Running" },
+        { "value": "ride", "label": "Cycling" },
+        { "value": "all", "label": "Both" }
+      ]
+    },
+    "weekly_goal_km": {
+      "type": "integer",
+      "label": "Weekly goal (km)",
+      "description": "The week's gauge fills towards it. 0 for no goal.",
+      "default": 30,
+      "min": 0,
+      "max": 2000
+    },
+    "yearly_goal_km": {
+      "type": "integer",
+      "label": "Yearly goal (km)",
+      "description": "The year's gauge fills towards it, with a mark where you should be today. 0 for no goal.",
+      "default": 1500,
+      "min": 0,
+      "max": 50000
+    },
+    "race_name": {
+      "type": "string",
+      "label": "Race name",
+      "description": "Shown under the countdown to your race.",
+      "default": "",
+      "max_length": 40
+    },
+    "race_date": {
+      "type": "string",
+      "label": "Race date",
+      "description": "YYYY-MM-DD, for example 2027-04-11. Empty for no race screen.",
+      "default": "",
+      "max_length": 10
+    },
     "sound": {
       "type": "boolean",
       "label": "Sound",
       "description": "A short chime when a new activity comes in.",
       "default": true
+    },
+    "auto_rotate": {
+      "type": "boolean",
+      "label": "Auto rotate",
+      "description": "Go through the screens by themselves, 8 seconds each. The big button turns it on or off until the app is closed.",
+      "default": false
     }
   }
 }
