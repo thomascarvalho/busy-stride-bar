@@ -270,10 +270,31 @@ test("the 12 weeks: the average of the complete ones, the current one in white",
   }
 });
 
-test("the month, named after itself", () => {
-  const elements = monthFrame({ summary: { ...summary(0, 0, null), month: { km: 84.6, count: 11 } }, goals: DEFAULT_GOALS, today: TODAY });
+test("the month, named after itself, in cyan, with a dot per day up to today", () => {
+  // November 28th: 28 dots, the 30 days' last two still to come.
+  const month_days = Array.from({ length: 30 }, (_, i) => (i % 3 === 0 ? 5 : 0));
+  const elements = monthFrame({ summary: { ...summary(0, 0, null), month: { km: 84.6, count: 11 }, month_days }, goals: DEFAULT_GOALS, today: TODAY });
   assertLayout(elements, "month");
   assert.deepEqual(frontTexts(elements).map((el) => el.text), ["84.6", "km", "NOV", "11 runs"]);
+  assert.equal(frontTexts(elements)[0]!.color, "#30C8FFFF");
+  const dots = rects(elements, "mday");
+  assert.equal(dots.length, 28);
+  assert.deepEqual([dots[0]!.fill_colors[0], dots[1]!.fill_colors[0], dots[27]!.fill_colors[0]], ["#30C8FFFF", "#FFFFFF28", "#FFFFFFFF"]);
+  assert.ok(dots.every((d) => d.y === 15 && d.x + d.width - 1 <= 71));
+});
+
+test("the year in gold, with a segment per month up to the current one", () => {
+  const months = [96, 0, 121, 133, 118, 142, 87, 110, 125, 131, 128, 0];
+  const s = { ...summary(0, 1234.5, null), months };
+  const elements = yearFrame({ summary: s, goals: DEFAULT_GOALS, today: TODAY }, 0);
+  assertLayout(elements, "year strip");
+  assert.equal(frontTexts(elements)[0]!.color, "#FFC83DFF");
+  const segments = rects(elements, "mon");
+  assert.equal(segments.length, 11, "January to November");
+  assert.deepEqual([segments[0]!.fill_colors[0], segments[1]!.fill_colors[0], segments[10]!.fill_colors[0]], ["#FFC83DFF", "#FFFFFF28", "#FFFFFFFF"]);
+  assert.equal(byId(elements, "dot0"), undefined, "the strip takes the page marks' row");
+  // With a goal, the gauge has the row.
+  assert.equal(rects(yearFrame({ summary: s, goals: GOAL_30_1500, today: TODAY }, 0), "mon").length, 0);
 });
 
 test("the year cycles through its total, its climbing and its longest activity", () => {

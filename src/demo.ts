@@ -36,6 +36,18 @@ function demo(today: number, kind: "run" | "ride", runs: { daysAgo: number; km: 
 
 const yearOf = (today: number) => new Date(today * 86_400_000).getUTCFullYear();
 
+/** The month so far: a run every two or three days up to today, the total and count agreeing with the days. */
+function demoMonth(today: number, kind: "run" | "ride"): Pick<Summary, "month" | "month_days" | "months"> {
+  const date = new Date(today * 86_400_000);
+  const length = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  const pattern = kind === "run" ? [8, 0, 5.2, 0, 0, 10.2, 0] : [48.3, 0, 0, 64.3, 0, 0, 0];
+  const month_days = Array.from({ length }, (_, i) => (i < date.getUTCDate() ? (pattern[i % pattern.length] ?? 0) : 0));
+  const km = Math.round(month_days.reduce((a, b) => a + b, 0) * 10) / 10;
+  const past = kind === "run" ? [96, 104, 121, 133, 118, 142, 87, 110, 125, 131, 128, 0] : [310, 280, 420, 512, 610, 702, 655, 590, 470, 380, 330, 0];
+  const months = past.map((value, i) => (i < date.getUTCMonth() ? value : i === date.getUTCMonth() ? km : 0));
+  return { month: { km, count: month_days.filter((d) => d > 0).length }, month_days, months };
+}
+
 /** A runner's week, 12 weeks, month and year, with a 10.2 km run yesterday that set two PRs. */
 export function demoSummary(today: number): Summary {
   return {
@@ -46,7 +58,7 @@ export function demoSummary(today: number): Summary {
       { daysAgo: 3, km: 5.2 },
       { daysAgo: 5, km: 8.0 },
     ]),
-    month: { km: 84.6, count: 11 },
+    ...demoMonth(today, "run"),
     ytd: { km: 1234.5, count: 142, elev_m: 8450, longest_km: 42.2, longest_date: `${yearOf(today)}-04-12` },
     last: {
       id: "12345678901",
@@ -72,7 +84,7 @@ export function demoRide(today: number): Summary {
       { daysAgo: 0, km: 64.3 },
       { daysAgo: 2, km: 48.3 },
     ]),
-    month: { km: 412.8, count: 7 },
+    ...demoMonth(today, "ride"),
     ytd: { km: 4210.2, count: 96, elev_m: 38_210, longest_km: 162.4, longest_date: `${yearOf(today)}-06-21` },
     last: {
       id: "12345678902",

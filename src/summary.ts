@@ -15,6 +15,10 @@ export interface Summary {
   /** Weeks in a row with an activity; `more` when it goes back further than the backend looked. */
   streak?: { weeks: number; more: boolean };
   month?: { km: number; count: number };
+  /** Kilometres of each day of the month, the 1st first. */
+  month_days?: number[];
+  /** Kilometres of each month of the year, January first. */
+  months?: number[];
   ytd: { km: number; count: number; elev_m?: number; longest_km?: number; longest_date?: string | null };
   /** Null until the athlete has an activity of the chosen sport. */
   last: LastActivity | null;
@@ -89,6 +93,10 @@ export function readSummary(raw: unknown): Summary | null {
   if (days !== null) summary.days = days;
   const weeks = numbers(raw.weeks, 12);
   if (weeks !== null) summary.weeks = weeks;
+  const monthDays = [28, 29, 30, 31].map((n) => numbers(raw.month_days, n)).find((list) => list !== null) ?? null;
+  if (monthDays !== null) summary.month_days = monthDays;
+  const months = numbers(raw.months, 12);
+  if (months !== null) summary.months = months;
   const { streak, month } = raw;
   if (isObject(streak) && isCount(streak.weeks) && typeof streak.more === "boolean") summary.streak = { weeks: streak.weeks, more: streak.more };
   if (isObject(month) && isNumber(month.km) && isCount(month.count)) summary.month = { km: month.km, count: month.count };

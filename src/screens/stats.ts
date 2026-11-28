@@ -6,7 +6,7 @@ import { dayNumber, weekday, yearProgress } from "../calendar.ts";
 import { formatElevation, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../format.ts";
 import type { Sport } from "../settings.ts";
 import { isRide, type Goals, type LastActivity, type Summary } from "../summary.ts";
-import { back, bars, bigLeft, box, COLORS, context, FRONT, gauge, label, span, STATS_HELP, text, unitAfter } from "./common.ts";
+import { back, bars, bigLeft, box, COLORS, context, FRONT, gauge, label, span, STATS_HELP, strip, text, unitAfter } from "./common.ts";
 
 /** What every stats screen is drawn from. */
 export interface StatsView {
@@ -162,11 +162,22 @@ export function trendFrame({ summary, help = STATS_HELP }: StatsView): DisplayEl
   ];
 }
 
+/** A slot for an activity in the bottom strips: the screen's colour, white for the current one, dim without one. */
+function slotColor(km: number, current: boolean, color: string): string {
+  if (km <= 0) return COLORS.track;
+  return current ? COLORS.plain : color;
+}
+
 export function monthFrame({ summary, today, help = STATS_HELP, sport }: StatsView): DisplayElement[] {
   const month = summary.month ?? { km: 0, count: 0 };
-  const index = new Date(today * 86_400_000).getUTCMonth();
+  const date = new Date(today * 86_400_000);
+  const index = date.getUTCMonth();
+  const todayIndex = date.getUTCDate() - 1;
+  // One dot per day of the month up to today, cyan when there was an activity: the month at a glance.
+  const days = summary.month_days ?? [];
   return [
-    ...figure({ value: formatKm(month.km), unit: "km" }, COLORS.plain, MONTHS[index]!, [countLine(month.count, sport)], COLORS.plain),
+    ...figure({ value: formatKm(month.km), unit: "km" }, COLORS.month, MONTHS[index]!, [countLine(month.count, sport)], COLORS.plain),
+    ...strip("mday", days.length, { x: FRONT.left, width: 1, gap: 1 }, (i) => (i > todayIndex ? null : slotColor(days[i] ?? 0, i === todayIndex, COLORS.month))),
     ...back(MONTH_NAMES[index]!.toUpperCase(), `${formatKm(month.km)} km`, countLine(month.count, sport), help),
   ];
 }
@@ -238,10 +249,20 @@ export function yearFrame({ summary, goals, today, help = STATS_HELP, sport }: S
     backDetail = longestDay === null ? "This year" : `On ${longDate(longestDay)}`;
   }
 
+  // The months along the bottom, gold when there was an activity, up to the current one. The
+  // bottom row is the gauge's when there is a goal, and the page marks' without the months.
+  const monthIndex = new Date(today * 86_400_000).getUTCMonth();
+  const months = summary.months;
+  const bottom =
+    goal > 0
+      ? extra
+      : months !== undefined
+        ? strip("mon", 12, { x: FRONT.left, width: 5, gap: 1 }, (i) => (i > monthIndex ? null : slotColor(months[i] ?? 0, i === monthIndex, COLORS.year)))
+        : pageDots(pages.length, pages.indexOf(page));
+
   return [
-    ...figure(shown, COLORS.plain, "YEAR", lines, lineColor, figures, false),
-    // The page marks share the bottom row with the gauge: only without a goal.
-    ...(goal > 0 ? extra : pageDots(pages.length, pages.indexOf(page))),
+    ...figure(shown, COLORS.year, "YEAR", lines, lineColor, figures, false),
+    ...bottom,
     ...back("THIS YEAR", backValue, backDetail, help),
   ];
 }

@@ -28,8 +28,8 @@ Turn the wheel to go from one to the next.
 | --- | --- |
 | Week | the week's kilometres, and each day from Monday as a bar, today in white, a dot for a day without |
 | 12 weeks | `24 KM` over `WEEKLY AVG`, the average of the complete weeks, and the last 12 weeks as a small chart on the right, the current one in white, over a dim line at the average's height |
-| Month | the month's kilometres, its name (`NOV`) and how many runs |
-| Year | three pages of 3 seconds: the year's kilometres and how many runs, the metres climbed, the longest run and its date |
+| Month | in cyan: the month's kilometres, its name (`NOV`) and how many runs, and a dot per day so far along the bottom, cyan on the days with a run, white for today |
+| Year | in gold, three pages of 3 seconds: the year's kilometres and how many runs, the metres climbed, the longest run and its date; a segment per month so far along the bottom, gold for the months with a run, white for this one |
 | Streak | `9 WEEKS IN A ROW` with at least one run, and the last 12 weeks along the bottom: green when active, white for this week once it counts |
 | Last activity | pages of 3 seconds: distance, pace (`5:06 /km`) or speed (`28 km/h`), climbing (`+85 m`), personal records in green (`2 PRs`) and kudos; and when it was (`TODAY`, `FRI`, `21 NOV`) |
 

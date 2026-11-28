@@ -17,6 +17,9 @@ export const COLORS = {
   /** Where the year's gauge should be by today. */
   marker: "#FFFFFFFF",
   track: "#FFFFFF28",
+  /** Each screen's own colour, like the streak's green: the month cyan, the year gold. */
+  month: "#30C8FFFF",
+  year: "#FFC83DFF",
   /** The average's line behind the 12 weeks: seen between and above the columns. */
   average: "#FFFFFF70",
 } as const;
@@ -193,5 +196,18 @@ export function bars(
     const height = Math.max(1, Math.ceil((layout.height * value) / max));
     elements.push(box("front", `${id}${i}`, color, x, layout.bottom - height + 1, layout.barWidth, height));
   });
+  return elements;
+}
+
+/**
+ * Slots along the bottom row, `width` columns each with `gap` between them, from column `x`:
+ * coloured by `colorOf`, or left out when it returns null (a day or a month still to come).
+ */
+export function strip(id: string, count: number, layout: { x: number; width: number; gap: number }, colorOf: (index: number) => string | null): DisplayElement[] {
+  const elements: DisplayElement[] = [];
+  for (let i = 0; i < count; i++) {
+    const color = colorOf(i);
+    if (color !== null) elements.push(box("front", `${id}${i}`, color, layout.x + i * (layout.width + layout.gap), 15, layout.width, 1));
+  }
   return elements;
 }
