@@ -17,9 +17,16 @@ export const COLORS = {
   /** Where the year's gauge should be by today. */
   marker: "#FFFFFFFF",
   track: "#FFFFFF28",
-  /** Each screen's own colour, like the streak's green: the month cyan, the year gold. */
+  /**
+   * Each screen's own colour, so that it is told at a glance: the week orange (its gauge's and
+   * bars' accent), the 12 weeks violet, the month cyan, the year gold, the streak green, the last
+   * activity pink.
+   */
+  week: "#FF9F1AFF",
+  trend: "#A87BFFFF",
   month: "#30C8FFFF",
   year: "#FFC83DFF",
+  last: "#FF5A8CFF",
   /** The average's line behind the 12 weeks: seen between and above the columns. */
   average: "#FFFFFF70",
 } as const;

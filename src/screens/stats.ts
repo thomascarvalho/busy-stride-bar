@@ -101,18 +101,18 @@ export function weekFrame({ summary, goals, today, help = STATS_HELP, sport }: S
 
   // Without the days (a summary from before them), the figure with its label and line only.
   if (summary.days === undefined) {
-    return [...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "WEEK", goal > 0 ? [`OF ${goal}`] : [countLine(count, sport)], reached ? COLORS.good : COLORS.dim), ...goalGauge, ...backPart];
+    return [...figure({ value: formatKm(km), unit: "km" }, COLORS.week, "WEEK", goal > 0 ? [`OF ${goal}`] : [countLine(count, sport)], reached ? COLORS.good : COLORS.dim), ...goalGauge, ...backPart];
   }
 
   const todayIndex = weekday(today);
   // The gauge, when there is a goal, takes the bottom row.
   const bottom = goal > 0 ? 13 : 15;
   return [
-    ...figureTexts({ value: formatKm(km), unit: "km" }, COLORS.plain),
+    ...figureTexts({ value: formatKm(km), unit: "km" }, COLORS.week),
     text("front", "label", "WEEK", "tiny", COLORS.dim, FRONT.right, 4, "mid_right"),
     // Days still to come have no km: they show as dim dots, like a day without an activity.
     ...bars("day", summary.days, { x: DAY_BARS_X, bottom, height: bottom - DAY_BARS.top + 1, barWidth: DAY_BARS.barWidth, gap: DAY_BARS.gap }, (i) =>
-      i === todayIndex ? COLORS.plain : COLORS.accent,
+      i === todayIndex ? COLORS.plain : COLORS.week,
     ),
     ...goalGauge,
     ...backPart,
@@ -146,12 +146,12 @@ export function trendFrame({ summary, help = STATS_HELP }: StatsView): DisplayEl
       : [];
 
   return [
-    text("front", "big", `${average} KM`, "bold", COLORS.plain, FRONT.left, 0, "top_left"),
+    text("front", "big", `${average} KM`, "bold", COLORS.trend, FRONT.left, 0, "top_left"),
     text("front", "label", "WEEKLY AVG", "tiny", COLORS.dim, FRONT.left, 12, "mid_left"),
     // The line first: the columns are drawn over it.
     ...line,
     ...bars("wk", weeks, { x: WEEK_BARS_X, bottom: WEEK_BARS.bottom, height, barWidth: WEEK_BARS.barWidth, gap: WEEK_BARS.gap }, (i) =>
-      i === weeks.length - 1 ? COLORS.plain : COLORS.accent,
+      i === weeks.length - 1 ? COLORS.plain : COLORS.trend,
     ),
     ...back("12 WEEKS", `${average} km a week on average`, `Best ${formatKm(best)} km, this week ${formatKm(weeks[weeks.length - 1] ?? 0)} km`, help),
   ];
@@ -379,7 +379,7 @@ export function lastFrame({ summary, today, help = STATS_HELP }: StatsView, page
     return { value: formatKm(last.km), unit: "km" };
   });
   // Records in green: worth seeing from across the room.
-  const color = pages[current] === "records" ? COLORS.good : COLORS.plain;
+  const color = pages[current] === "records" ? COLORS.good : COLORS.last;
 
   const social = [records > 0 ? `${records} ${records === 1 ? "PR" : "PRs"}` : "", (last.kudos ?? 0) > 0 ? `${last.kudos} kudos` : ""].filter((part) => part !== "");
   const detail = [formatMoving(last.moving_s), `${formatElevation(last.elev_m)} m`, ...social, ...(day === null ? [] : [backDay(day, today)])].join(", ");

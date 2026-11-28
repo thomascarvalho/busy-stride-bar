@@ -22,7 +22,7 @@ The bar never talks to Strava. A small server, the Stride Bar backend, holds the
 
 ## Screens
 
-Turn the wheel to go from one to the next.
+Turn the wheel to go from one to the next. Each screen has its own colour: the week orange, the 12 weeks violet, the month cyan, the year gold, the streak green, the last activity pink.
 
 | Screen | Front |
 | --- | --- |
