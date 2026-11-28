@@ -3,6 +3,7 @@
 import type { DisplayElement, TextElement } from "@shared/device";
 import { dayNumber, yearProgress } from "../calendar.ts";
 import { formatElevation, formatKm, formatMoving, formatPace, formatSpeed, plural, relativeDay } from "../format.ts";
+import type { Sport } from "../settings.ts";
 import { isRide, type Goals, type LastActivity, type Summary } from "../summary.ts";
 import { back, bigLeft, box, COLORS, context, FRONT, gauge, label, STATS_HELP, unitAfter } from "./common.ts";
 
@@ -14,6 +15,19 @@ export interface StatsView {
   today: number;
   /** The back's two lines of help; the controls by default. */
   help?: readonly string[];
+  /** Which activities the summary counts: the word for them. Running by default. */
+  sport?: Sport;
+}
+
+const WORDS: Record<Sport, [string, string]> = { run: ["run", "runs"], ride: ["ride", "rides"], all: ["outing", "outings"] };
+
+/**
+ * How many activities, for the small line when there is no goal: "3 runs", "1 ride", "12 outings".
+ * In lower case, narrower in `tiny`: "142 runs" fits next to "1235 km".
+ */
+export function countLine(count: number, sport: Sport = "run"): string {
+  const [one, many] = WORDS[sport];
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** A big figure and its unit. */
@@ -45,7 +59,7 @@ function figure(shown: Figure, color: string, name: string, lines: readonly stri
   return placed;
 }
 
-export function weekFrame({ summary, goals, help = STATS_HELP }: StatsView): DisplayElement[] {
+export function weekFrame({ summary, goals, help = STATS_HELP, sport }: StatsView): DisplayElement[] {
   const { km, count, elev_m, moving_s } = summary.week;
   const goal = goals.weeklyKm;
   const reached = goal > 0 && km >= goal;
@@ -53,7 +67,7 @@ export function weekFrame({ summary, goals, help = STATS_HELP }: StatsView): Dis
   const value = `${formatKm(km)} km${goal > 0 ? ` of ${goal} km` : ""}`;
 
   return [
-    ...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "WEEK", goal > 0 ? [`OF ${goal}`] : [], reached ? COLORS.good : COLORS.dim),
+    ...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "WEEK", goal > 0 ? [`OF ${goal}`] : [countLine(count, sport)], reached ? COLORS.good : COLORS.dim),
     ...(goal > 0 ? gauge(km, goal, color) : []),
     ...back("THIS WEEK", value, `${plural(count, "activity", "activities")}, ${formatMoving(moving_s)}, ${formatElevation(elev_m)} m`, help),
   ];
@@ -66,12 +80,12 @@ export function yearPace(km: number, goal: number, today: number): { expected: n
   return { expected, delta: Math.round(km - expected) };
 }
 
-export function yearFrame({ summary, goals, today, help = STATS_HELP }: StatsView): DisplayElement[] {
+export function yearFrame({ summary, goals, today, help = STATS_HELP, sport }: StatsView): DisplayElement[] {
   const { km, count } = summary.ytd;
   const goal = goals.yearlyKm;
   if (goal <= 0) {
     return [
-      ...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "YEAR", [], COLORS.dim),
+      ...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "YEAR", [countLine(count, sport)], COLORS.dim),
       ...back("THIS YEAR", `${formatKm(km)} km`, plural(count, "activity", "activities"), help),
     ];
   }

@@ -93,6 +93,7 @@ function paint(now: number): void {
     address: PAIR_ADDRESS,
     goals: { weeklyKm: settings.weeklyGoalKm, yearlyKm: settings.yearlyGoalKm },
     race: settings.raceDay === null ? null : { name: settings.raceName, day: settings.raceDay },
+    sport: settings.sport,
   });
   changesIn = shown.msUntilChange;
   rotatesIn = shown.msUntilRotate;

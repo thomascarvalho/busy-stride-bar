@@ -26,8 +26,8 @@ Turn the wheel to go from one to the next.
 
 | Screen | Front |
 | --- | --- |
-| Week | the week's kilometres and `WEEK`; with a weekly goal, `OF 30` and a gauge towards it, green once it is reached |
-| Year | the year's kilometres and `YEAR`; with a yearly goal, how far ahead (green) or behind (orange) its pace you are, and a gauge with a white mark where you should be today |
+| Week | the week's kilometres, `WEEK` and how many runs (`3 runs`, `1 ride`, `5 outings` for both sports); with a weekly goal, `OF 30` and a gauge towards it instead, green once it is reached |
+| Year | the year's kilometres, `YEAR` and how many runs; with a yearly goal, how far ahead (green) or behind (orange) its pace you are instead, and a gauge with a white mark where you should be today |
 | Last activity | three pages of 3 seconds: distance, pace (`5:06 /km`) or speed (`28 km/h`), climbing (`+85 m`); and when it was (`TODAY`, `FRI`, `21 NOV`) |
 | Race | the days left to your race (`134 days`), `RACE` and its name, scrolling if it is long; `RACE DAY` on the day. Only with a race date in the settings, and gone the day after |
 

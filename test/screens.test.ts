@@ -7,7 +7,7 @@ import { crowds, inside } from "../src/screens/common.ts";
 import { pairingFrame, pairingPage } from "../src/screens/pairing.ts";
 import { confirmFrame, displayName, helloFrame, unlinkingFrame, waitingFrame } from "../src/screens/messages.ts";
 import { raceFrame, raceText } from "../src/screens/race.ts";
-import { lastFrame, lastPages, weekFrame, yearFrame, yearPace, type StatsView } from "../src/screens/stats.ts";
+import { countLine, lastFrame, lastPages, weekFrame, yearFrame, yearPace, type StatsView } from "../src/screens/stats.ts";
 import { DEFAULT_GOALS, type LastActivity, type Summary } from "../src/summary.ts";
 
 const TODAY = dayNumber("2026-11-28")!;
@@ -198,4 +198,37 @@ test("displayName keeps what the fonts can draw", () => {
   assert.equal(displayName("José María"), "JOSE MARIA");
   assert.equal(displayName("李"), "");
   assert.equal(displayName("O'Brien"), "OBRIEN");
+});
+
+test("without a goal, the week and the year show how many activities, when it fits", () => {
+  const none = { weeklyKm: 0, yearlyKm: 0 };
+  const context = (elements: DisplayElement[]) => (byId(elements, "context") as TextElement | undefined)?.text;
+  const week = (km: number, count: number, sport?: "run" | "ride" | "all") =>
+    context(weekFrame({ summary: { ...summary(km, 0, null), week: { km, count, elev_m: 0, moving_s: 0 } }, goals: none, today: TODAY, sport }));
+  const year = (km: number, count: number, sport?: "run" | "ride" | "all") =>
+    context(yearFrame({ summary: { ...summary(0, km, null), ytd: { km, count } }, goals: none, today: TODAY, sport }));
+
+  assert.equal(countLine(1, "run"), "1 run");
+  assert.equal(countLine(3, "ride"), "3 rides");
+  assert.equal(countLine(0, "all"), "0 outings");
+
+  assert.equal(week(23.4, 3), "3 runs");
+  assert.equal(week(23.4, 1, "ride"), "1 ride");
+  assert.equal(week(23.4, 5, "all"), "5 outings");
+  assert.equal(week(99.9, 12, "all"), undefined);
+  assert.equal(year(470, 58), "58 runs");
+  // The tightest common case: four-digit kilometres, three-digit count.
+  assert.equal(year(1234.5, 142), "142 runs");
+  assert.equal(year(4210.2, 96, "ride"), "96 rides");
+  // Too long next to the figure: no line rather than a crowded one.
+  assert.equal(year(1234.5, 142, "all"), undefined);
+
+  for (const sport of ["run", "ride", "all"] as const) {
+    for (const km of DISTANCES) {
+      for (const count of [0, 1, 9, 42, 142, 1500]) {
+        assertLayout(weekFrame({ summary: { ...summary(km, 0, null), week: { km, count, elev_m: 0, moving_s: 0 } }, goals: none, today: TODAY, sport }), `week ${km} ${count} ${sport}`);
+        assertLayout(yearFrame({ summary: { ...summary(0, km, null), ytd: { km, count } }, goals: none, today: TODAY, sport }), `year ${km} ${count} ${sport}`);
+      }
+    }
+  }
 });

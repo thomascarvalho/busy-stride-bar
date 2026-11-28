@@ -2,6 +2,7 @@
 
 import type { DisplayElement } from "@shared/device";
 import { STATS, type State, type StatsScreen } from "../machine.ts";
+import type { Sport } from "../settings.ts";
 import type { Goals } from "../summary.ts";
 import { box, COLORS, FRONT } from "./common.ts";
 import { confirmFrame, helloFrame, offlineFrame, unlinkingFrame, waitingFrame } from "./messages.ts";
@@ -33,6 +34,8 @@ export interface Context {
   address: string;
   goals: Goals;
   race: Race | null;
+  /** The sport of the settings: what the activities are called. */
+  sport?: Sport;
 }
 
 /** The stats screens there are today: the race one only until the race is over. */
@@ -78,7 +81,7 @@ function indicator(state: State): DisplayElement[] {
 
 const still = (elements: DisplayElement[]): Shown => ({ elements, msUntilChange: Infinity, msUntilRotate: Infinity });
 
-export function frame(state: State, { now, today, offsetMinutes, address, goals, race }: Context): Shown {
+export function frame(state: State, { now, today, offsetMinutes, address, goals, race, sport }: Context): Shown {
   if (state.offline) return still(offlineFrame());
   if (state.view === "confirm") return still(confirmFrame(state.unlinkFailed));
   if (state.view === "unlinking") return still(unlinkingFrame());
@@ -95,7 +98,7 @@ export function frame(state: State, { now, today, offsetMinutes, address, goals,
 
   const status = statusLine(state, now, offsetMinutes);
   const help = ["Wheel: next   OK: refresh   Back: quit", `Button: auto ${state.rotate ? "(on)" : "(off)"}   Hold OK: unlink`, status];
-  const view = { summary: state.summary, goals, today, help };
+  const view = { summary: state.summary, goals, today, help, sport };
   const screen = screenAt(state.index, screensFor(race, today));
   const ms = now - state.shownAt;
   const rotateIn = (stay: number) => (state.rotate ? Math.max(0, stay - ms) : Infinity);
