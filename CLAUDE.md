@@ -2,7 +2,7 @@
 
 A BUSY Bar app (`com.thomascarvalho.stridebar`) that shows a runner's or a rider's Strava stats: the week day by day, the last 12 weeks, the month, the year, the streak, the last activity with its PRs and kudos. Everything shown comes from the athlete's Strava activities; the only settings are the sport, optional goals and auto rotate. It runs on the bar in the firmware's JerryScript runtime: not Node, not a browser.
 
-All the Strava work (OAuth, tokens, API calls, sums) happens in the backend (private repo `stridebar-backend`), on Cloudflare Workers at https://stridebar.carvalho-thomas.workers.dev. The bar only talks to that backend and gets a JSON summary of a few hundred bytes. **There is no secret in this repository, and it is public.** The only credential is the device token the backend hands out at pairing, kept in `localStorage`.
+All the Strava work (OAuth, tokens, API calls, sums) happens in the backend (private repo `stridebar-backend`), on Cloudflare Workers at https://stridebar.app. The bar only talks to that backend and gets a JSON summary of a few hundred bytes. **There is no secret in this repository, and it is public.** The only credential is the device token the backend hands out at pairing, kept in `localStorage`.
 
 ## Commands
 

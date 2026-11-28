@@ -10,7 +10,7 @@ App id: `com.thomascarvalho.stridebar`. It needs a bar with HTTP API 27.12.0 or 
 
 These are screen captures taken from the bar, the stats in demo mode, redrawn as LED dots for the front and as pixels for the back. The captures themselves, at the bar's native resolution, are in [`screenshots/`](screenshots/).
 
-> The app talks to the Stride Bar server at `stridebar.carvalho-thomas.workers.dev`. To try every screen without a Strava account, set `BASE_URL = "demo"` in `src/config.ts` and build: it then pairs with a simulated server and shows fixed data.
+> The app talks to the Stride Bar server at `stridebar.app`. To try every screen without a Strava account, set `BASE_URL = "demo"` in `src/config.ts` and build: it then pairs with a simulated server and shows fixed data.
 
 ## How it works
 
