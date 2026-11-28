@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DisplayElement, TextElement } from "../shared/device.ts";
 import { dateOf, dayNumber } from "../src/calendar.ts";
-import { demoRide, demoSummary } from "../src/demo.ts";
 import { measured } from "../src/fonts.ts";
 import { crowds, inside } from "../src/screens/common.ts";
 import { pairingFrame, pairingPage } from "../src/screens/pairing.ts";
-import { SHOWCASE, showcaseFrame } from "../src/screens/showcase.ts";
+import { displayName, helloFrame, waitingFrame } from "../src/screens/messages.ts";
 import { lastFrame, lastPages, weekFrame, yearFrame, yearPace, type StatsView } from "../src/screens/stats.ts";
 import { DEFAULT_GOALS, type LastActivity, type Summary } from "../src/summary.ts";
 
@@ -157,14 +156,24 @@ test("pairing: the code for 3 s, then the address long enough to scroll through 
   assert.ok(scrolling.scroll_rate! > 0);
 });
 
-test("the showcase: every entry fits, and only the paging ones ask to be redrawn", () => {
-  for (const entry of SHOWCASE) {
-    const shown = showcaseFrame(entry, TODAY, 0, "stridebar.example.workers.dev");
-    assertLayout(shown.elements, `showcase ${entry.kind}`);
-    assert.equal(Number.isFinite(shown.msUntilChange), entry.kind === "last" || entry.kind === "pairing", entry.kind);
+test("hello, loading and retrying fit the front", () => {
+  for (const name of ["Alex", "Thomas", "Jean-Baptiste", "Marie Claire", "Zoe", "Lea", "Bartholomew", "", "  ", "X Æ A-12", "Benoît"]) {
+    assertLayout(helloFrame(name), `hello ${name}`);
+    assert.ok(frontTexts(helloFrame(name)).length === 1, `hello ${name}: no message`);
   }
-  const last = showcaseFrame({ kind: "last", ride: false }, TODAY, 4200, "x");
-  assert.equal(last.msUntilChange, 1800);
-  assert.equal(demoSummary(TODAY).last!.date, dateOf(TODAY - 1));
-  assert.equal(demoRide(TODAY).last!.date, dateOf(TODAY));
+  assert.equal(frontTexts(helloFrame("Alex"))[0]!.text, "HI ALEX!");
+  assert.equal(frontTexts(helloFrame("Benoît"))[0]!.text, "HI BENOIT!");
+  assert.equal(frontTexts(helloFrame("Roberto"))[0]!.font, "bold");
+  assert.equal(frontTexts(helloFrame("  "))[0]!.text, "HELLO!");
+  for (const what of ["loading", "pairing"] as const) {
+    for (const failures of [0, 1, 4]) assertLayout(waitingFrame(what, failures, 20_000), `${what} ${failures}`);
+  }
+  assert.equal(frontTexts(waitingFrame("loading", 2, 15_000))[0]!.text, "RETRYING");
+});
+
+test("displayName keeps what the fonts can draw", () => {
+  assert.equal(displayName("Benoît"), "BENOIT");
+  assert.equal(displayName("José María"), "JOSE MARIA");
+  assert.equal(displayName("李"), "");
+  assert.equal(displayName("O'Brien"), "OBRIEN");
 });

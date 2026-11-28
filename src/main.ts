@@ -1,10 +1,15 @@
 import { displayClear, displayDraw, getTime } from "@shared/device";
+import { call, type Call, type Fetch } from "./api.ts";
 import manifest from "./appmeta/manifest.json";
 import { localDay, offsetOf } from "./calendar.ts";
-import { PAIR_ADDRESS } from "./config.ts";
+import { BASE_URL, PAIR_ADDRESS } from "./config.ts";
+import { demoBackend } from "./demo.ts";
 import { toAction } from "./input.ts";
+import { boot, step, wakeAt, type Event, type State } from "./machine.ts";
 import { Painter } from "./painter.ts";
-import { SHOWCASE, showcaseFrame } from "./screens/showcase.ts";
+import { frame } from "./screens/app.ts";
+import { StoredValue } from "./storage.ts";
+import { DEFAULT_GOALS } from "./summary.ts";
 
 const APP = manifest.id;
 
@@ -22,15 +27,17 @@ const CLOCK_STEP_MS = 4;
 /** No timer shorter than this. */
 const MIN_TIMER_MS = 10;
 
-/** Which screen of the showcase is up, and since when. */
-let index = 0;
-let shownAt = Date.now();
-
 /**
  * Minutes east of UTC where the bar is. A first guess from the runtime, then the bar's own clock
  * (GET /api/time), which knows the time zone set on the bar.
  */
 let offsetMinutes = -new Date().getTimezoneOffset();
+const today = () => localDay(Date.now(), offsetMinutes);
+
+const backend: Fetch = BASE_URL === "demo" ? demoBackend(Date.now, today) : (fetch as unknown as Fetch);
+
+const storedValue = new StoredValue(typeof localStorage === "undefined" ? undefined : localStorage);
+let state: State = boot(storedValue.load(), Date.now());
 
 let stopped = false;
 /** The moment the frame on screen was drawn for: the next wait is counted from it, not from when the draw went out. */
@@ -71,7 +78,7 @@ function settled(what: string, error: string | undefined): void {
 function paint(now: number): void {
   if (stopped) return;
   drawnAt = now;
-  const shown = showcaseFrame(SHOWCASE[index]!, localDay(now, offsetMinutes), now - shownAt, PAIR_ADDRESS);
+  const shown = frame(state, { now, today: localDay(now, offsetMinutes), address: PAIR_ADDRESS, goals: DEFAULT_GOALS });
   changesIn = shown.msUntilChange;
   painter.paint(shown.elements);
   schedule();
@@ -82,22 +89,52 @@ function clearTick(): void {
   tickTimer = undefined;
 }
 
-/** Arms the one timer: the next moment the picture changes by itself. Still screens need none. */
+/** Arms the one timer: the next moment the picture changes, or the machine has something to do. */
 function schedule(): void {
   clearTick();
-  if (stopped || !Number.isFinite(changesIn)) return;
+  if (stopped) return;
 
-  const left = changesIn - (Date.now() - drawnAt) + CLOCK_STEP_MS;
-  tickTimer = setTimeout(() => {
-    tickTimer = undefined;
-    paint(Date.now());
-  }, Math.max(MIN_TIMER_MS, left));
+  const now = Date.now();
+  const at = Math.min(drawnAt + changesIn, wakeAt(state));
+  if (!Number.isFinite(at)) return;
+
+  tickTimer = setTimeout(
+    () => {
+      tickTimer = undefined;
+      send({ type: "tick" });
+    },
+    Math.max(MIN_TIMER_MS, at - now + CLOCK_STEP_MS),
+  );
+}
+
+/** Runs an event through the machine, then does what it asks: a request, a save, a new frame. */
+function send(event: Event): void {
+  if (stopped) return;
+  const now = Date.now();
+  const result = step(state, event, now);
+  state = result.state;
+
+  if (result.save !== null) {
+    const error = storedValue.save(result.save);
+    if (error !== undefined) report("saving", error);
+  }
+  if (result.send !== null) request(result.send);
+  paint(now);
+}
+
+function request(what: Call): void {
+  const token = what === "summary" ? state.token : what === "status" ? (state.pairing?.token ?? null) : null;
+  void call(backend, BASE_URL, what, token).then((reply) => {
+    if (reply.type === "failed") console.info(`${APP}: ${what} failed: ${reply.reason}`);
+    send({ type: "reply", call: what, reply });
+  });
 }
 
 /**
- * Stops the app: clears every timer and both displays, and detaches the input handler. The
- * requests are not waited for: the runtime keeps the app alive until they settle. The unbind waits
- * for a timer: it is the last handle, and this is called from inside the input handler.
+ * Stops the app: clears every timer and both displays, and detaches the input handler. A request
+ * on its way is not waited for: the runtime keeps the app alive until it settles, and its reply is
+ * dropped. The unbind waits for a timer: it is the last handle, and this is called from inside the
+ * input handler.
  */
 function stop(): void {
   if (stopped) return;
@@ -140,14 +177,10 @@ function main(): void {
       stop();
       return;
     }
-    if (action.type !== "wheel") return;
-
-    index = (index + action.step + SHOWCASE.length) % SHOWCASE.length;
-    shownAt = Date.now();
-    paint(shownAt);
+    if (action.type === "wheel") send(action);
   });
 
-  paint(Date.now());
+  send({ type: "tick" });
   void loadOffset();
 }
 

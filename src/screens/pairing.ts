@@ -24,11 +24,13 @@ export function pairingPage(ms: number, address: string): { page: "code" | "addr
 }
 
 export function pairingFrame(code: string, address: string, page: "code" | "address"): DisplayElement[] {
+  // The code and the hint share an id: going back to the code replaces the hint in the same draw,
+  // instead of clearing the whole front first and leaving it blank for a moment.
   const front: DisplayElement[] =
     page === "code"
-      ? [text("front", "code", code, "extra_large", COLORS.plain, 36, 0, "top_mid")]
+      ? [text("front", "line", code, "extra_large", COLORS.plain, 36, 0, "top_mid")]
       : [
-          text("front", "hint", "ON YOUR PHONE", "tiny", COLORS.dim, FRONT.left, 0, "top_left"),
+          text("front", "line", "ON YOUR PHONE", "tiny", COLORS.dim, FRONT.left, 0, "top_left"),
           {
             ...text("front", "address", address, "small", COLORS.accent, FRONT.left, 8, "top_left"),
             width: FRONT.width - FRONT.left,

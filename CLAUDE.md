@@ -21,16 +21,21 @@ Run `pnpm test`, `pnpm typecheck` and `pnpm build` before every commit. Commits 
 
 ## Architecture
 
-- `src/config.ts`: `BASE_URL`, the backend's address, in one place. `"demo"` runs the app on a simulated backend, to check every screen on the bar without the backend. For now (step 1) the app is a showcase: the wheel goes through every screen with the demo data.
-- `src/main.ts`: boot, timers, input listener, cleanup. The only file with I/O, with `shared/device.ts` (and, from step 2, `src/api.ts` for the backend and `src/storage.ts` for the one `localStorage` value `{ device_token, last_activity_id, last_summary }`).
-- `src/screens/`: pure functions, data → display elements, for both displays. `stats.ts` (week, year, last activity), `pairing.ts`, `showcase.ts` (the demo's screens, and when each one next changes), `common.ts` (layout helpers and the overlap check).
-- `src/summary.ts` (the backend's summary, as typed data), `src/demo.ts` (the fixed demo summaries), `src/calendar.ts` (days as whole numbers, the bar's local day), `src/format.ts`, `src/fonts.ts` (character widths and rows measured on the bar), `src/painter.ts` (sends only what changed, one request at a time).
+- `src/config.ts`: `BASE_URL`, the backend's address, in one place. `"demo"` runs the app on a simulated backend (`demoBackend()` in `src/demo.ts`, a fake `fetch` that keeps the API contract: code K7F29Q, linked after 10 s, a fixed summary), to check every screen on the bar without the backend.
+- `src/machine.ts`: the state machine, pure. Views `pairing`, `hello`, `loading`, `stats`; events `tick`, `reply`, `wheel`; out comes the new state, the one request to send (never two at a time) and what to store. `wanted()` says which request the state calls for (a code, the pairing's status, the summary), `dueAt` when, with a backoff after failures.
+- `src/api.ts`: `call()` makes one request with a 10 s timeout and always resolves with a reply; `readPair`, `readStatus` and `readSummaryReply` turn statuses and bodies into replies (401 unauthorized, 409 not linked, anything else not 200 failed).
+- `src/storage.ts`: one `localStorage` value `{ device_token, last_activity_id, last_summary }`, read field by field, written only when it changes. The token is stored once the pairing is linked, not before.
+- `src/main.ts`: wiring: input, the one timer (the next frame change or the machine's next wake-up, whichever comes first), requests, saves, cleanup. The only file with I/O, with `shared/device.ts`.
+- `src/screens/`: pure functions, state → display elements for both displays. `app.ts` (the frame for a state, and when it next changes), `stats.ts` (week, year, last activity), `pairing.ts`, `messages.ts` (hello, loading, retrying), `common.ts` (layout helpers and the overlap check).
+- `src/summary.ts` (the backend's summary and its strict reader), `src/demo.ts`, `src/calendar.ts` (days as whole numbers, the bar's local day), `src/format.ts`, `src/fonts.ts` (character widths and rows measured on the bar), `src/painter.ts` (sends only what changed, one request at a time).
 
 The backend API is fixed: `POST /pair`, `GET /pair/status`, `GET /bar/summary?sport=run|ride|all`, `DELETE /bar/device`, with `Authorization: Bearer <device_token>`. Do not depend on a field the contract does not list.
 
 ## Front layout
 
 The big figure in `extra_large` on the left (rows 2 to 11), its unit in `tiny` right after it (rows 8 to 11), the screen's name in `bold` top right (rows 2 to 8, or `tiny` rows 2 to 5 when there is no room), a context line in `tiny` low on the right (rows 10 to 13), a gauge on row 15. `firstFitting()` in `src/screens/common.ts` places the label and the context line only where they stay 3 columns clear of everything else, trying shorter wordings in turn; `test/screens.test.ts` runs every screen over extreme figures and fails if a text leaves the 72 columns or touches another. On a screen with pages (the last activity), the label and the line are the same on every page.
+
+Two pages of one screen should share an element id where they can (the pairing's code and hint do): the painter clears what left the frame before it draws, and a page whose every id changes leaves the front blank for a moment in between.
 
 Long texts (the pairing address) scroll by themselves: a text element with `width` and `scroll_rate` is animated by the firmware, with no redraw from the app.
 
@@ -44,5 +49,10 @@ Long texts (the pairing address) scroll by themselves: a text element with `widt
 - The runtime's `Date` knows the bar's time zone (checked on firmware 1.5.1: same offset as `GET /api/time`); the app still reads `/api/time` once at startup.
 - Only `console.log`, `console.info` and `console.error` exist; `test/runtime.test.ts` enforces it.
 - Strava brand rules: "Strava" never appears in the app's name or icon; the description may say "Compatible with Strava".
+
+## Trying it on the bar
+
+- Against a local backend: run `pnpm dev --ip 0.0.0.0` in `stridebar-backend`, set `BASE_URL` to `http://<the Mac's LAN address>:8787` (the bar on the same Wi-Fi), build and install. Set it back to `"demo"` before committing.
+- The app's `localStorage` survives an uninstall. It lives in `/ext/apps_data/jsrunner/com.thomascarvalho.stridebar.localstorage.json`; with the app stopped, `DELETE /api/storage/remove?path=...` starts it from scratch.
 
 Conventions and the bar's quirks are those of `../busy-gym-bar` and `../busy-chess-clock`: read their AGENTS.md / CLAUDE.md before changing timing or drawing code.

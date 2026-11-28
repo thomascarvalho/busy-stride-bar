@@ -18,10 +18,10 @@ function widths(groups: Record<number, string>, extra: Widths = {}): Widths {
 }
 
 /** `extra_large`: 10 px tall, thick strokes, capitals only. The big figures. */
-const EXTRA_LARGE = widths({ 2: ":.'", 3: "-", 4: "1I", 5: "/\"", 6: "+EFJLTZ", 7: "023456789ABCDGHKNOPQRSUXY", 8: "MVW", 10: "%" }, { " ": 4 });
+const EXTRA_LARGE = widths({ 2: ":.'!", 3: "-", 4: "1I", 5: "/\"", 6: "+EFJLTZ", 7: "023456789ABCDGHKNOPQRSUXY", 8: "MVW", 10: "%" }, { " ": 4 });
 
 /** `bold`: 7 px tall. Labels next to the big figures. The `.` has a blank column before it. */
-const BOLD = widths({ 1: ":'", 2: ".", 3: "-", 4: "I", 5: "/EFJL", 6: "+0123456789ABCDGHKOPQRSTUXYZ", 7: "NV", 8: "%", 9: "M", 10: "W" }, { " ": 5, "?": 6 });
+const BOLD = widths({ 1: ":'", 2: ".!", 3: "-", 4: "I", 5: "/EFJL", 6: "+0123456789ABCDGHKOPQRSTUXYZ", 7: "NV", 8: "%", 9: "M", 10: "W" }, { " ": 5, "?": 6 });
 
 /** `tiny`: 4 px tall, the small lines and the units. */
 const TINY = widths(

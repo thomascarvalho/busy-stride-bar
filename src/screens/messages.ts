@@ -1,0 +1,57 @@
+// The screens between the stats: the hello once paired, loading, waiting for a code. Pure.
+
+import type { DisplayElement, TextElement } from "@shared/device";
+import { measured } from "../fonts.ts";
+import { back, COLORS, firstFitting, text } from "./common.ts";
+
+/**
+ * A first name the front can draw: capitals, accents dropped, letters, spaces and hyphens only,
+ * every character measured. Empty when nothing is left.
+ */
+export function displayName(firstname: string): string {
+  const plain = typeof firstname.normalize === "function" ? firstname.normalize("NFD").replace(/[̀-ͯ]/g, "") : firstname;
+  const name = plain
+    .toUpperCase()
+    .replace(/[^A-Z -]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return measured("bold", name) && measured("extra_large", name) ? name : "";
+}
+
+/** A message centred on the front: in big letters when it fits, else in bold. */
+function centred(id: string, candidates: readonly string[], color: string): TextElement[] {
+  return firstFitting(
+    candidates.flatMap((value) => [
+      text("front", id, value, "extra_large", color, 36, 3, "top_mid"),
+      text("front", id, value, "bold", color, 36, 4, "top_mid"),
+    ]),
+    [],
+  );
+}
+
+export function helloFrame(firstname: string): DisplayElement[] {
+  const name = displayName(firstname);
+  const words = name === "" ? ["HELLO!"] : [`HI ${name}!`, `HI ${name.split(" ")[0]}!`, "HI!"];
+  return [
+    ...centred("message", words, COLORS.good),
+    ...back("PAIRED", firstname === "" ? "Hello!" : `Hello ${firstname}!`, "Your stats are on their way", []),
+  ];
+}
+
+/**
+ * Waiting: for the first summary, or for a pairing code. After a failure the bar says it is
+ * trying again, and when.
+ */
+export function waitingFrame(what: "loading" | "pairing", failures: number, retryInMs: number): DisplayElement[] {
+  if (failures > 0) {
+    const seconds = Math.max(1, Math.ceil(retryInMs / 1000));
+    return [
+      ...centred("message", ["RETRYING"], COLORS.accent),
+      ...back("NO REPLY", "Can't reach the Stride Bar server", `Trying again in ${seconds} s`, ["Back: quit"]),
+    ];
+  }
+  return [
+    ...centred("message", [what === "loading" ? "LOADING" : "PAIRING"], COLORS.dim),
+    ...back(what === "loading" ? "LOADING" : "PAIR", what === "loading" ? "Fetching your stats" : "Asking for a code", "One moment", ["Back: quit"]),
+  ];
+}
