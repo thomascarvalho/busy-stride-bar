@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "version": 1,
+  "fields": {
+    "sound": {
+      "type": "boolean",
+      "label": "Sound",
+      "description": "A short chime when a new activity comes in.",
+      "default": true
+    }
+  }
+}

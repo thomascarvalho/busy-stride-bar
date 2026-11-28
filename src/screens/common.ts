@@ -160,4 +160,4 @@ export function back(title: string, value: string, detail: string, help: readonl
 }
 
 /** The help on the back of every stats screen, for now. */
-export const STATS_HELP = ["Wheel: next screen", "Back: quit"] as const;
+export const STATS_HELP: readonly string[] = ["Wheel: next screen   OK: refresh", "Back: quit"];

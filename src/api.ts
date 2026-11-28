@@ -19,8 +19,11 @@ export type Reply =
   | { type: "summary"; summary: Summary }
   | { type: "unauthorized" }
   | { type: "not_linked" }
-  /** The network, a timeout, a 5xx or a body the app cannot read: try again later. */
-  | { type: "failed"; reason: string };
+  /**
+   * The network, a timeout, a 5xx or a body the app cannot read: try again later. `network` when
+   * no answer came at all, which may mean the Wi-Fi is down.
+   */
+  | { type: "failed"; reason: string; network?: true };
 
 /** A backend that has not answered after this long is counted as failed. */
 export const TIMEOUT_MS = 10_000;
@@ -97,7 +100,7 @@ export function call(fetch: Fetch, base: string, what: Call, token: string | nul
       clearTimeout(timer);
       resolve(reply);
     };
-    const timer = setTimeout(() => finish(failed(`no reply in ${TIMEOUT_MS / 1000} s`)), TIMEOUT_MS);
+    const timer = setTimeout(() => finish({ type: "failed", reason: `no reply in ${TIMEOUT_MS / 1000} s`, network: true }), TIMEOUT_MS);
 
     fetch(`${base}${route.path}`, { method: route.method, headers })
       .then(async (res) => {
@@ -110,6 +113,6 @@ export function call(fetch: Fetch, base: string, what: Call, token: string | nul
         }
         finish(route.read(res.status, body));
       })
-      .catch((error: unknown) => finish(failed(error instanceof Error ? error.message : String(error))));
+      .catch((error: unknown) => finish({ type: "failed", reason: error instanceof Error ? error.message : String(error), network: true }));
   });
 }

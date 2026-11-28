@@ -160,3 +160,15 @@ export async function getTime(): Promise<string> {
   if (typeof body.timestamp !== "string") throw new Error("time: no timestamp");
   return body.timestamp;
 }
+
+/** Whether the bar's Wi-Fi is up: GET /api/wifi/status answers "connected", "connecting", "disconnected"... */
+export async function getWifiConnected(): Promise<boolean> {
+  const res = await fetch(`${API}/wifi/status`);
+
+  if (!res.ok) {
+    throw new Error(`wifi/status: HTTP ${res.status}`);
+  }
+
+  const body = (await res.json()) as { state?: unknown };
+  return body.state === "connected";
+}

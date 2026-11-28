@@ -12,6 +12,8 @@ export interface StatsView {
   goals: Goals;
   /** Today where the bar is, in days since 1970-01-01. */
   today: number;
+  /** The back's two lines of help; the controls by default. */
+  help?: readonly string[];
 }
 
 /** A big figure and its unit. */
@@ -43,7 +45,7 @@ function figure(shown: Figure, color: string, name: string, lines: readonly stri
   return placed;
 }
 
-export function weekFrame({ summary, goals }: StatsView): DisplayElement[] {
+export function weekFrame({ summary, goals, help = STATS_HELP }: StatsView): DisplayElement[] {
   const { km, count, elev_m, moving_s } = summary.week;
   const goal = goals.weeklyKm;
   const reached = goal > 0 && km >= goal;
@@ -53,7 +55,7 @@ export function weekFrame({ summary, goals }: StatsView): DisplayElement[] {
   return [
     ...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "WEEK", goal > 0 ? [`OF ${goal}`] : [], reached ? COLORS.good : COLORS.dim),
     ...(goal > 0 ? gauge(km, goal, color) : []),
-    ...back("THIS WEEK", value, `${plural(count, "activity", "activities")}, ${formatMoving(moving_s)}, ${formatElevation(elev_m)} m`, STATS_HELP),
+    ...back("THIS WEEK", value, `${plural(count, "activity", "activities")}, ${formatMoving(moving_s)}, ${formatElevation(elev_m)} m`, help),
   ];
 }
 
@@ -64,13 +66,13 @@ export function yearPace(km: number, goal: number, today: number): { expected: n
   return { expected, delta: Math.round(km - expected) };
 }
 
-export function yearFrame({ summary, goals, today }: StatsView): DisplayElement[] {
+export function yearFrame({ summary, goals, today, help = STATS_HELP }: StatsView): DisplayElement[] {
   const { km, count } = summary.ytd;
   const goal = goals.yearlyKm;
   if (goal <= 0) {
     return [
       ...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "YEAR", [], COLORS.dim),
-      ...back("THIS YEAR", `${formatKm(km)} km`, plural(count, "activity", "activities"), STATS_HELP),
+      ...back("THIS YEAR", `${formatKm(km)} km`, plural(count, "activity", "activities"), help),
     ];
   }
 
@@ -87,7 +89,7 @@ export function yearFrame({ summary, goals, today }: StatsView): DisplayElement[
       "THIS YEAR",
       `${formatKm(km)} km of ${goal} km`,
       `${plural(count, "activity", "activities")}, ${Math.abs(delta)} km ${ahead ? "ahead" : "behind"}`,
-      STATS_HELP,
+      help,
     ),
   ];
 }
@@ -138,12 +140,12 @@ function pageDots(count: number, current: number): DisplayElement[] {
   return Array.from({ length: count }, (_, i) => box("front", `dot${i}`, i === current ? COLORS.plain : COLORS.track, FRONT.left + i * 3, 15, 2, 1));
 }
 
-export function lastFrame({ summary, today }: StatsView, pageIndex: number): DisplayElement[] {
+export function lastFrame({ summary, today, help = STATS_HELP }: StatsView, pageIndex: number): DisplayElement[] {
   const last = summary.last;
   if (last === null) {
     return [
       ...figure({ value: "--", unit: "" }, COLORS.dim, "LAST", ["NO ACTIVITY", "NONE YET"], COLORS.dim),
-      ...back("LAST", "No activity yet", "It shows up here after your next one", STATS_HELP),
+      ...back("LAST", "No activity yet", "It shows up here after your next one", help),
     ];
   }
 
@@ -165,6 +167,6 @@ export function lastFrame({ summary, today }: StatsView, pageIndex: number): Dis
   return [
     ...figure(figures[current]!, COLORS.plain, "LAST", when, COLORS.dim, figures),
     ...pageDots(pages.length, current),
-    ...back(lastTitle(last.sport), `${formatKm(last.km)} km${speed === null ? "" : ` at ${speed.value} ${speed.unit}`}`, detail, STATS_HELP),
+    ...back(lastTitle(last.sport), `${formatKm(last.km)} km${speed === null ? "" : ` at ${speed.value} ${speed.unit}`}`, detail, help),
   ];
 }

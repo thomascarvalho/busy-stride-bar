@@ -55,3 +55,11 @@ export function waitingFrame(what: "loading" | "pairing", failures: number, retr
     ...back(what === "loading" ? "LOADING" : "PAIR", what === "loading" ? "Fetching your stats" : "Asking for a code", "One moment", ["Back: quit"]),
   ];
 }
+
+/** The Wi-Fi is down: nothing to do but wait for it. */
+export function offlineFrame(): DisplayElement[] {
+  return [
+    ...centred("message", ["NO WI-FI"], COLORS.accent),
+    ...back("OFFLINE", "No Wi-Fi", "Checking again every 30 s", ["OK: check now   Back: quit"]),
+  ];
+}

@@ -1,5 +1,5 @@
-// The app's state machine: pairing, the hello, loading and showing the stats. Pure: events and
-// timestamps in, the new state and what to do out. One request at a time, always.
+// The app's state machine: pairing, the hello, loading and showing the stats, being offline.
+// Pure: events and timestamps in, the new state and what to do out. One request at a time, always.
 
 import type { Call, Reply } from "./api.ts";
 import type { Stored } from "./storage.ts";
@@ -9,8 +9,13 @@ import type { Summary } from "./summary.ts";
 export const HELLO_MS = 2000;
 /** The summary is fetched again this long after the last one came in. */
 export const REFRESH_MS = 10 * 60_000;
+/** While the Wi-Fi is down, it is checked again this often. */
+export const WIFI_MS = 30_000;
 
 export type View = "loading" | "pairing" | "hello" | "stats";
+
+/** A request to the backend, or to the bar itself for the state of its Wi-Fi. */
+export type Request = Call | "wifi";
 
 /** The pairing under way: the code on screen and the token it will make valid. */
 export interface Pairing {
@@ -31,25 +36,43 @@ export interface State {
   firstname: string;
   helloUntil: number;
   summary: Summary | null;
+  /** When the summary on screen came in; 0 for one read from storage. */
+  summaryAt: number;
+  /** The newest activity the bar knows of: a summary whose last activity differs announces it. */
   lastActivityId: string | null;
   /** The request on its way, if any: never more than one. */
-  pending: Call | null;
-  /** When the next request is due. */
+  pending: Request | null;
+  /** When the next request to the backend is due. */
   dueAt: number;
-  /** Failed requests in a row, for the backoff. */
+  /** Failed requests to the backend in a row, for the backoff. */
   failures: number;
+  /** When to ask the bar about its Wi-Fi, if a request went unanswered or the Wi-Fi is down. */
+  wifiAt: number | null;
+  /** The Wi-Fi is down: no request to the backend until it is back. */
+  offline: boolean;
   /** Which stats screen is up. */
   index: number;
 }
 
-export type Event = { type: "tick" } | { type: "reply"; call: Call; reply: Reply } | { type: "wheel"; step: 1 | -1 };
+export type Event =
+  | { type: "tick" }
+  | { type: "reply"; call: Call; reply: Reply }
+  /** The bar's Wi-Fi: up, down, or null when the bar could not tell. */
+  | { type: "wifi"; connected: boolean | null }
+  | { type: "wheel"; step: 1 | -1 }
+  /** OK: fetch the summary now. */
+  | { type: "refresh" };
+
+/** A sound to play. */
+export type Cue = "new_activity";
 
 export interface Step {
   state: State;
   /** The request to send now, if any. */
-  send: Call | null;
+  send: Request | null;
   /** What to store, when it changed. */
   save: Stored | null;
+  cue: Cue | null;
 }
 
 /** The stats screens the wheel goes through. */
@@ -79,10 +102,13 @@ export function boot(saved: Stored, now: number): State {
     firstname: "",
     helloUntil: 0,
     summary: token === null ? null : saved.last_summary,
-    lastActivityId: saved.last_activity_id,
+    summaryAt: 0,
+    lastActivityId: token === null ? null : saved.last_activity_id,
     pending: null,
     dueAt: now,
     failures: 0,
+    wifiAt: null,
+    offline: false,
     index: 0,
   };
 }
@@ -95,7 +121,11 @@ export function wanted(state: State): Call {
 
 /** When the machine next needs a tick, whatever the screen shows. */
 export function wakeAt(state: State): number {
-  let at = state.pending === null ? state.dueAt : Infinity;
+  let at = Infinity;
+  if (state.pending === null) {
+    if (state.wifiAt !== null) at = state.wifiAt;
+    if (!state.offline) at = Math.min(at, state.dueAt);
+  }
   if (state.view === "hello") at = Math.min(at, state.helloUntil);
   if (state.pairing !== null) at = Math.min(at, state.pairing.expiresAt);
   return at;
@@ -107,47 +137,91 @@ function show(state: State, view: View, now: number): State {
 
 /** Back to a new pairing, with nothing kept from the account the bar was linked to. */
 function unlink(state: State, now: number): State {
-  return show({ ...state, token: null, summary: null, lastActivityId: null, pairing: null, dueAt: now, failures: 0, index: 0 }, "pairing", now);
+  return show(
+    { ...state, token: null, summary: null, summaryAt: 0, lastActivityId: null, pairing: null, dueAt: now, failures: 0, index: 0 },
+    "pairing",
+    now,
+  );
 }
 
-function onReply(state: State, call: Call, reply: Reply, now: number): { state: State; save: boolean } {
+interface Outcome {
+  state: State;
+  save: boolean;
+  cue: Cue | null;
+}
+
+const only = (state: State): Outcome => ({ state, save: false, cue: null });
+
+/** A summary came in: kept, and if its last activity is new, announced on the last activity's screen. */
+function received(state: State, summary: Summary, now: number): Outcome {
+  let next: State = { ...state, summary, summaryAt: now, failures: 0, dueAt: now + REFRESH_MS };
+  if (next.view === "loading") next = show(next, "stats", now);
+
+  const id = summary.last?.id ?? null;
+  // The first summary after pairing, or ever, has nothing to compare with: it announces nothing.
+  const fresh = id !== null && state.lastActivityId !== null && id !== state.lastActivityId;
+  next = { ...next, lastActivityId: id ?? state.lastActivityId };
+  if (fresh && next.view === "stats") next = { ...next, index: STATS.indexOf("last"), shownAt: now };
+  return { state: next, save: true, cue: fresh ? "new_activity" : null };
+}
+
+/** A request went unanswered: maybe the Wi-Fi, which is checked at once. */
+function unanswered(state: State, reply: Reply, now: number): State {
+  return reply.type === "failed" && reply.network === true ? { ...state, wifiAt: now } : state;
+}
+
+function onReply(state: State, call: Call, reply: Reply, now: number): Outcome {
   if (reply.type === "unauthorized" || reply.type === "not_linked") {
     // During a pairing, the code's token is unknown or not linked yet: a new code. Once linked,
     // the account was unlinked from the backend: everything goes.
-    if (call === "summary") return { state: unlink(state, now), save: true };
-    return { state: { ...state, pairing: null, dueAt: now, failures: 0 }, save: false };
+    if (call === "summary") return { state: unlink(state, now), save: true, cue: null };
+    return only({ ...state, pairing: null, dueAt: now, failures: 0 });
   }
 
   if (call === "pair") {
     if (reply.type !== "pair_code") {
       const failures = state.failures + 1;
-      return { state: { ...state, failures, dueAt: now + backoff(failures, PAIR_RETRY.first, PAIR_RETRY.max) }, save: false };
+      return only(unanswered({ ...state, failures, dueAt: now + backoff(failures, PAIR_RETRY.first, PAIR_RETRY.max) }, reply, now));
     }
     const pairing = { code: reply.code, token: reply.token, since: now, expiresAt: now + reply.expiresInMs, pollMs: reply.pollMs };
-    return { state: show({ ...state, pairing, failures: 0, dueAt: now + reply.pollMs }, "pairing", now), save: false };
+    return only(show({ ...state, pairing, failures: 0, dueAt: now + reply.pollMs }, "pairing", now));
   }
 
   if (call === "status") {
     const pairing = state.pairing;
-    if (pairing === null) return { state: { ...state, dueAt: now }, save: false };
+    if (pairing === null) return only({ ...state, dueAt: now });
     if (reply.type === "linked") {
-      const linked = { ...state, token: pairing.token, pairing: null, firstname: reply.firstname, helloUntil: now + HELLO_MS, failures: 0, dueAt: now };
-      return { state: show(linked, "hello", now), save: true };
+      const linked = {
+        ...state,
+        token: pairing.token,
+        pairing: null,
+        firstname: reply.firstname,
+        helloUntil: now + HELLO_MS,
+        lastActivityId: null,
+        failures: 0,
+        dueAt: now,
+      };
+      return { state: show(linked, "hello", now), save: true, cue: null };
     }
-    if (reply.type === "expired") return { state: { ...state, pairing: null, dueAt: now, failures: 0 }, save: false };
+    if (reply.type === "expired") return only({ ...state, pairing: null, dueAt: now, failures: 0 });
     // Pending, or a failure: the code stays on screen and the status is asked again.
-    return { state: { ...state, failures: reply.type === "pending" ? 0 : state.failures + 1, dueAt: now + pairing.pollMs }, save: false };
+    const failures = reply.type === "pending" ? 0 : state.failures + 1;
+    return only(unanswered({ ...state, failures, dueAt: now + pairing.pollMs }, reply, now));
   }
 
-  if (reply.type === "summary") {
-    const next = { ...state, summary: reply.summary, failures: 0, dueAt: now + REFRESH_MS };
-    return { state: state.view === "loading" ? show(next, "stats", now) : next, save: true };
-  }
+  if (reply.type === "summary") return received(state, reply.summary, now);
   const failures = state.failures + 1;
-  return { state: { ...state, failures, dueAt: now + backoff(failures, SUMMARY_RETRY.first, SUMMARY_RETRY.max) }, save: false };
+  return only(unanswered({ ...state, failures, dueAt: now + backoff(failures, SUMMARY_RETRY.first, SUMMARY_RETRY.max) }, reply, now));
 }
 
-/** Moves the clock on: the hello ends, a code expires, a request falls due. */
+function onWifi(state: State, connected: boolean | null, now: number): State {
+  // Down: everything waits for it, checked every 30 s.
+  if (connected === false) return { ...state, offline: true, wifiAt: now + WIFI_MS };
+  // Up, or the bar could not tell: the backend is tried again, at once if the bar was offline.
+  return { ...state, offline: false, wifiAt: null, dueAt: state.offline ? now : state.dueAt };
+}
+
+/** Moves the clock on: the hello ends, a code expires. */
 function onTime(state: State, now: number): State {
   let next = state;
   if (next.view === "hello" && now >= next.helloUntil) next = show(next, next.summary === null ? "loading" : "stats", now);
@@ -155,27 +229,36 @@ function onTime(state: State, now: number): State {
   return next;
 }
 
+/** The next request, if one is due and none is on its way: the Wi-Fi first, the backend only while online. */
+function due(state: State, now: number): Request | null {
+  if (state.pending !== null) return null;
+  if (state.wifiAt !== null && now >= state.wifiAt) return "wifi";
+  if (!state.offline && now >= state.dueAt) return wanted(state);
+  return null;
+}
+
 export function step(state: State, event: Event, now: number): Step {
-  let next = state;
-  let save = false;
+  let outcome: Outcome = only(state);
 
   if (event.type === "reply") {
     // Only the answer to the request on its way counts.
-    if (state.pending !== event.call) return { state, send: null, save: null };
-    const result = onReply({ ...state, pending: null }, event.call, event.reply, now);
-    next = result.state;
-    save = result.save;
+    if (state.pending !== event.call) return { state, send: null, save: null, cue: null };
+    outcome = onReply({ ...state, pending: null }, event.call, event.reply, now);
+  } else if (event.type === "wifi") {
+    if (state.pending !== "wifi") return { state, send: null, save: null, cue: null };
+    outcome = only(onWifi({ ...state, pending: null }, event.connected, now));
   } else if (event.type === "wheel") {
-    if (state.view !== "stats") return { state, send: null, save: null };
-    next = { ...state, index: (state.index + event.step + STATS.length) % STATS.length, shownAt: now };
+    if (state.view !== "stats" || state.offline) return { state, send: null, save: null, cue: null };
+    outcome = only({ ...state, index: (state.index + event.step + STATS.length) % STATS.length, shownAt: now });
+  } else if (event.type === "refresh") {
+    // Only a linked bar has a summary to fetch; one already on its way will do. Offline, the
+    // Wi-Fi is checked again at once instead.
+    if (state.token === null || state.view === "hello") return { state, send: null, save: null, cue: null };
+    outcome = only(state.offline ? { ...state, wifiAt: now } : { ...state, dueAt: now });
   }
 
-  next = onTime(next, now);
-
-  let send: Call | null = null;
-  if (next.pending === null && now >= next.dueAt) {
-    send = wanted(next);
-    next = { ...next, pending: send };
-  }
-  return { state: next, send, save: save ? stored(next) : null };
+  let next = onTime(outcome.state, now);
+  const send = due(next, now);
+  if (send !== null) next = { ...next, pending: send };
+  return { state: next, send, save: outcome.save ? stored(next) : null, cue: outcome.cue };
 }

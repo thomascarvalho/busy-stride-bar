@@ -24,7 +24,27 @@ App id: `com.thomascarvalho.stridebar`. Developed and tested on firmware 1.5.1 (
 
 The back display spells each one out: `23.4 km of 30 km`, `3 activities, 2h14, +210 m`.
 
-Turn the wheel to go from one screen to the next. Back quits.
+## Controls
+
+| Key | Does |
+| --- | --- |
+| Wheel | the next or the previous screen |
+| OK | fetch the stats now (a white mark in the top right corner while it does) |
+| Back | quit |
+
+## Updates
+
+The stats are fetched when the app starts and every 10 minutes after that. The bar shows the last ones it had the moment it starts, and keeps them on screen when the server does not answer: an orange mark in the top right corner says they may be stale, and the back says when they are from. Without Wi-Fi the bar says NO WI-FI and checks again every 30 seconds.
+
+When a new activity comes in, the bar plays a short chime and shows it.
+
+## Settings
+
+Changed on the bar (Apps, Stride Bar, Setup) or in its web interface. The app reads them when it starts.
+
+| Setting | Values | Default | |
+| --- | --- | --- | --- |
+| Sound | on/off | on | a chime when a new activity comes in |
 
 ## From source
 

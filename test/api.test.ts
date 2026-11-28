@@ -61,7 +61,7 @@ test("call: the bearer token, the right route, and a reply for every outcome", a
     return Promise.reject(new Error("offline"));
   };
   assert.deepEqual(await call(fetch, "https://x.test", "pair", null), { type: "failed", reason: "bad pair reply" });
-  assert.deepEqual(await call(fetch, "https://x.test", "summary", TOKEN), { type: "failed", reason: "offline" });
+  assert.deepEqual(await call(fetch, "https://x.test", "summary", TOKEN), { type: "failed", reason: "offline", network: true });
   assert.deepEqual(seen, ["POST https://x.test/pair -", `GET https://x.test/bar/summary?sport=run Bearer ${TOKEN}`]);
 });
 

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Call, Reply } from "../src/api.ts";
+import type { Reply } from "../src/api.ts";
 import { dayNumber } from "../src/calendar.ts";
 import { demoSummary } from "../src/demo.ts";
-import { backoff, boot, HELLO_MS, REFRESH_MS, step, wakeAt, type State } from "../src/machine.ts";
+import { backoff, boot, HELLO_MS, REFRESH_MS, step, wakeAt, type Request, type State } from "../src/machine.ts";
 import { EMPTY } from "../src/storage.ts";
 
 const TOKEN = "c".repeat(43);
@@ -15,8 +15,9 @@ const CODE: Reply = { type: "pair_code", code: "K7F29Q", token: TOKEN, expiresIn
 class Bar {
   state: State;
   now = 1_000_000;
-  sent: Call[] = [];
+  sent: Request[] = [];
   saved: unknown[] = [];
+  cues: string[] = [];
 
   constructor(stored = EMPTY) {
     this.state = boot(stored, this.now);
@@ -27,6 +28,7 @@ class Bar {
     this.state = result.state;
     if (result.send !== null) this.sent.push(result.send);
     if (result.save !== null) this.saved.push(result.save);
+    if (result.cue !== null) this.cues.push(result.cue);
   }
 
   tick() {
@@ -39,14 +41,28 @@ class Bar {
     this.tick();
   }
 
+  wifi(connected: boolean | null) {
+    assert.equal(this.state.pending, "wifi");
+    const result = step(this.state, { type: "wifi", connected }, this.now);
+    this.state = result.state;
+    if (result.send !== null) this.sent.push(result.send);
+    this.cues.push(...(result.cue === null ? [] : [result.cue]));
+  }
+
+  press(event: "refresh" | "wheel") {
+    const result = step(this.state, event === "refresh" ? { type: "refresh" } : { type: "wheel", step: 1 }, this.now);
+    this.state = result.state;
+    if (result.send !== null) this.sent.push(result.send);
+  }
+
   reply(reply: Reply) {
     const call = this.state.pending;
-    assert.ok(call !== null, "no request on its way");
+    assert.ok(call !== null && call !== "wifi", "no request to the backend on its way");
     this.apply(step(this.state, { type: "reply", call, reply }, this.now));
   }
 
   /** The last request asked for, then forgotten. */
-  take(): Call | undefined {
+  take(): Request | undefined {
     return this.sent.pop();
   }
 }
@@ -80,7 +96,7 @@ test("a full pairing: code, pending, linked, hello, then the stats", () => {
   bar.wait();
   assert.equal(bar.state.view, "stats");
   assert.equal(bar.now - bar.state.shownAt, 0);
-  assert.deepEqual(bar.saved[bar.saved.length - 1], { device_token: TOKEN, last_activity_id: null, last_summary: SUMMARY });
+  assert.deepEqual(bar.saved[bar.saved.length - 1], { device_token: TOKEN, last_activity_id: SUMMARY.last!.id, last_summary: SUMMARY });
 });
 
 test("a hello that ends before the summary is in shows loading", () => {
@@ -200,4 +216,99 @@ test("the wheel turns the stats screens, in a loop, and nothing else", () => {
 
   const pairing = new Bar();
   assert.equal(step(pairing.state, { type: "wheel", step: 1 }, pairing.now).state.index, 0);
+});
+
+const NETWORK: Reply = { type: "failed", reason: "offline", network: true };
+
+test("an unanswered request checks the Wi-Fi: down, the bar waits for it, checking every 30 s", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
+  bar.reply(NETWORK);
+  assert.equal(bar.take(), "wifi", "checked at once");
+  bar.wifi(false);
+  assert.equal(bar.state.offline, true);
+  bar.wait();
+  assert.equal(bar.now - 1_000_000, 30_000);
+  assert.equal(bar.take(), "wifi");
+  bar.wifi(false);
+  bar.press("wheel");
+  assert.equal(bar.state.index, 0, "the wheel does nothing offline");
+  // OK checks again now.
+  bar.press("refresh");
+  assert.equal(bar.take(), "wifi");
+  bar.wifi(true);
+  assert.equal(bar.state.offline, false);
+  assert.equal(bar.take(), "summary", "tried again at once");
+});
+
+test("a 503 does not check the Wi-Fi; an unanswered request with the Wi-Fi up keeps its backoff", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
+  bar.reply({ type: "failed", reason: "HTTP 503" });
+  assert.equal(bar.state.wifiAt, null);
+  bar.wait();
+  bar.take();
+  bar.reply(NETWORK);
+  bar.wifi(true);
+  assert.equal(bar.state.dueAt - bar.now, 30_000);
+  bar.wait();
+  assert.equal(bar.take(), "summary");
+  bar.reply(NETWORK);
+  bar.wifi(null);
+  assert.equal(bar.state.offline, false);
+});
+
+test("OK fetches the summary now, and not twice at once", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
+  bar.take();
+  bar.press("refresh");
+  assert.equal(bar.take(), undefined, "one already on its way");
+  bar.reply({ type: "summary", summary: SUMMARY });
+  bar.wait(1000);
+  bar.press("refresh");
+  assert.equal(bar.take(), "summary");
+  assert.equal(new Bar().state.view, "pairing");
+  const pairing = new Bar();
+  pairing.take();
+  pairing.reply(CODE);
+  pairing.press("refresh");
+  assert.equal(pairing.take(), undefined, "nothing to refresh while pairing");
+});
+
+test("a new activity chimes and shows the last activity; the first summary does not", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
+  bar.reply({ type: "summary", summary: SUMMARY });
+  assert.deepEqual(bar.cues, [], "nothing to compare the first one with");
+  assert.equal(bar.state.lastActivityId, SUMMARY.last!.id);
+
+  bar.wait();
+  bar.reply({ type: "summary", summary: SUMMARY });
+  assert.deepEqual(bar.cues, [], "same activity");
+
+  const newer = { ...SUMMARY, last: { ...SUMMARY.last!, id: "777" } };
+  bar.wait();
+  bar.reply({ type: "summary", summary: newer });
+  assert.deepEqual(bar.cues, ["new_activity"]);
+  assert.equal(bar.state.index, 2);
+  assert.equal(bar.state.shownAt, bar.now);
+  assert.equal((bar.saved[bar.saved.length - 1] as { last_activity_id: string }).last_activity_id, "777");
+
+  // A summary with no activity at all (every one deleted) keeps the id the bar knows.
+  bar.wait();
+  bar.reply({ type: "summary", summary: { ...SUMMARY, last: null } });
+  assert.equal(bar.state.lastActivityId, "777");
+});
+
+test("a stored last activity is compared with the first summary after launch", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: "old", last_summary: SUMMARY });
+  bar.reply({ type: "summary", summary: SUMMARY });
+  assert.deepEqual(bar.cues, ["new_activity"]);
+});
+
+test("pairing again forgets the last activity: no chime for the new account's first summary", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: "old", last_summary: SUMMARY });
+  bar.reply({ type: "unauthorized" });
+  bar.reply(CODE);
+  bar.wait();
+  bar.reply({ type: "linked", firstname: "Sam" });
+  bar.reply({ type: "summary", summary: SUMMARY });
+  assert.deepEqual(bar.cues, []);
 });
