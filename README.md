@@ -30,7 +30,7 @@ Turn the wheel to go from one to the next.
 | 12 weeks | the last 12 weeks as bars, the current one in white, and the average of the complete ones (`avg 24`) |
 | Month | the month's kilometres, its name (`NOV`) and how many runs |
 | Year | three pages of 3 seconds: the year's kilometres and how many runs, the metres climbed, the longest run and its date |
-| Streak | how many weeks in a row with at least one run (`9 weeks`); this week counts once it has one |
+| Streak | `9 WEEKS IN A ROW` with at least one run, and the last 12 weeks along the bottom: green when active, white for this week once it counts |
 | Last activity | pages of 3 seconds: distance, pace (`5:06 /km`) or speed (`28 km/h`), climbing (`+85 m`), personal records in green (`2 PRs`) and kudos; and when it was (`TODAY`, `FRI`, `21 NOV`) |
 
 "Runs" reads "rides" with the Cycling setting, "outings" with Both. With a weekly or yearly goal set, a gauge towards it runs along the bottom of the week and the year, and the year says how far ahead or behind the goal's pace you are.

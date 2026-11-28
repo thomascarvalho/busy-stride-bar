@@ -292,11 +292,21 @@ test("the streak", () => {
   const streak = (weeks: number, more = false, sport?: "run" | "ride" | "all") =>
     streakFrame({ summary: { ...summary(0, 0, null), streak: { weeks, more } }, goals: DEFAULT_GOALS, today: TODAY, sport });
   for (const [weeks, more] of [[0, false], [1, false], [8, false], [48, true], [123, true]] as const) assertLayout(streak(weeks, more), `streak ${weeks}`);
-  assert.deepEqual(frontTexts(streak(8)).map((el) => el.text), ["8", "weeks", "STREAK", "in a row"]);
-  assert.deepEqual(frontTexts(streak(1)).slice(0, 2).map((el) => el.text), ["1", "week"]);
+  assert.deepEqual(frontTexts(streak(8)).map((el) => el.text), ["8", "WEEKS", "IN A ROW"]);
+  assert.deepEqual(frontTexts(streak(1)).slice(0, 2).map((el) => el.text), ["1", "WEEK"]);
+  assert.deepEqual(frontTexts(streak(0)).map((el) => el.text), ["0", "WEEKS", "NO STREAK"]);
   assert.equal(frontTexts(streak(48, true))[0]!.text, "48+");
   assert.equal(frontTexts(streak(0))[0]!.color, "#FFFFFF80");
   assert.equal(backText(streak(0, false, "ride"), "b_detail"), "One ride this week starts one");
+
+  // The 12 weeks along the bottom: green when active, white for the current one, a dim segment for a week without.
+  const weeks = [5, 0, 3, 4, 6, 2, 8, 1, 5, 3, 7, 4];
+  const shown = streakFrame({ summary: { ...summary(0, 0, null), weeks, streak: { weeks: 10, more: false } }, goals: DEFAULT_GOALS, today: TODAY });
+  assertLayout(shown, "streak with weeks");
+  const segments = rects(shown, "seg");
+  assert.equal(segments.length, 12);
+  assert.deepEqual([segments[0]!.fill_colors[0], segments[1]!.fill_colors[0], segments[11]!.fill_colors[0]], ["#40FF70FF", "#FFFFFF28", "#FFFFFFFF"]);
+  assert.ok(segments.every((seg) => seg.y === 15 && seg.x + seg.width - 1 <= 71));
 });
 
 test("the last activity shows its PRs in green and its kudos", () => {

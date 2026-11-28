@@ -6,7 +6,7 @@ import { dayNumber, weekday, yearProgress } from "../calendar.ts";
 import { formatElevation, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../format.ts";
 import type { Sport } from "../settings.ts";
 import { isRide, type Goals, type LastActivity, type Summary } from "../summary.ts";
-import { back, bars, bigLeft, box, COLORS, context, FRONT, firstFitting, gauge, label, STATS_HELP, text, unitAfter } from "./common.ts";
+import { back, bars, bigLeft, box, COLORS, context, FRONT, firstFitting, gauge, label, span, STATS_HELP, text, unitAfter } from "./common.ts";
 
 /** What every stats screen is drawn from. */
 export interface StatsView {
@@ -231,16 +231,35 @@ export function yearFrame({ summary, goals, today, help = STATS_HELP, sport }: S
   ];
 }
 
+/** The 12 weeks as segments along the bottom row, 5 columns each: active in green, the current one in white once it counts. */
+const STREAK_SEGMENTS = { x: 1, width: 5, gap: 1, y: 15 };
+
 export function streakFrame({ summary, help = STATS_HELP, sport = "run" }: StatsView): DisplayElement[] {
   const { weeks, more } = summary.streak ?? { weeks: 0, more: false };
   const value = `${weeks}${more ? "+" : ""}`;
-  const unit = weeks === 1 ? "week" : "weeks";
   const one = WORDS[sport][0];
+
+  // "9  WEEKS / IN A ROW", read as one phrase: the number, then the words beside it.
+  const big = bigLeft("big", value, weeks > 0 ? COLORS.good : COLORS.dim);
+  const x = span(big).to + 4;
+  const words = [
+    text("front", "label", weeks === 1 ? "WEEK" : "WEEKS", "bold", COLORS.plain, x, 0, "top_left"),
+    text("front", "context", weeks > 0 ? "IN A ROW" : "NO STREAK", "tiny", COLORS.dim, x, 12, "mid_left"),
+  ];
+
+  const segments = (summary.weeks ?? []).map((km, i, all) => {
+    const current = i === all.length - 1;
+    const color = km <= 0 ? COLORS.track : current ? COLORS.plain : COLORS.good;
+    return box("front", `seg${i}`, color, STREAK_SEGMENTS.x + i * (STREAK_SEGMENTS.width + STREAK_SEGMENTS.gap), STREAK_SEGMENTS.y, STREAK_SEGMENTS.width, 1);
+  });
+
   return [
-    ...figure({ value, unit }, weeks > 0 ? COLORS.good : COLORS.dim, "STREAK", weeks > 0 ? ["in a row"] : [], COLORS.dim),
+    big,
+    ...words,
+    ...segments,
     ...back(
       "STREAK",
-      weeks > 0 ? `${value} ${unit} in a row` : "No streak yet",
+      weeks > 0 ? `${value} ${weeks === 1 ? "week" : "weeks"} in a row` : "No streak yet",
       weeks > 0 ? `With at least one ${one} every week` : `One ${one} this week starts one`,
       help,
     ),
