@@ -9,35 +9,35 @@ import { deflateSync } from "node:zlib";
 
 const OUT = new URL("../src/appmeta/", import.meta.url);
 
-/** Three bars rising, like weeks adding up, in the app's orange on a white baseline. `.` is transparent. */
+/** Four bars rising, in the colours of the app's screens: the week, the month, the year, the last activity. `.` is transparent. */
 const FRONT = {
-  colors: { O: "#FF9F1A", o: "#B86A00", W: "#E8E8E8" },
+  colors: { O: "#FF9F1A", C: "#30C8FF", Y: "#FFC83D", P: "#FF5A8C" },
   art: `
-    ......OO
-    ......OO
-    ...OO.OO
-    ...OO.OO
-    OO.OO.OO
-    OO.OO.OO
-    oo.oo.oo
-    WWWWWWWW`,
+    ......P.
+    ......P.
+    ....Y.P.
+    ....Y.P.
+    ..C.Y.P.
+    ..C.Y.P.
+    O.C.Y.P.
+    O.C.Y.P.`,
 };
 
-/** The same bars, in greys. */
+/** The same four bars on the back's 11x11, two columns wide, in greys getting lighter as they rise. */
 const BACK = {
-  colors: { "#": "#FFFFFF", "+": "#B0B0B0", "-": "#707070" },
+  colors: { "1": "#707070", "2": "#A0A0A0", "3": "#D0D0D0", "4": "#FFFFFF" },
   art: `
-    ........###
-    ........###
-    ........###
-    ....###.###
-    ....###.###
-    ....###.###
-    ###.###.###
-    ###.###.###
-    +++.+++.+++
-    ...........
-    -----------`,
+    .........44
+    .........44
+    .........44
+    ......33.44
+    ......33.44
+    ......33.44
+    ...22.33.44
+    ...22.33.44
+    11.22.33.44
+    11.22.33.44
+    11.22.33.44`,
 };
 
 function pixels({ art, colors }) {
