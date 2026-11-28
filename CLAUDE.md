@@ -15,7 +15,11 @@ pnpm app:install    # to the bar over USB (10.0.4.20); over Wi-Fi add --addr <ho
 pnpm app:run
 pnpm app:stop
 pnpm icons          # regenerates the two icons in src/appmeta/
+pnpm sounds         # regenerates src/sounds/activity.snd
+pnpm screens        # redraws docs/screens.svg from screenshots/
 ```
+
+`screenshots/` holds native captures (`GET /api/screen`, 72×16 and 160×80) taken in demo mode, used by the README and the BUSY Apps Catalog. Take them again once the app points at the real backend: the pairing screen shows the address.
 
 Run `pnpm test`, `pnpm typecheck` and `pnpm build` before every commit. Commits follow Conventional Commits.
 

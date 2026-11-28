@@ -1,29 +1,37 @@
 # Stride Bar
 
-Your running and riding stats on the BUSY Bar: the kilometres of the week against your goal, the year against its pace, and your last run or ride. Compatible with Strava.
+Your running and riding stats on the BUSY Bar: the kilometres of the week against your goal, the year against its pace, your last run or ride, and the days left to your next race. Compatible with Strava.
 
-Work in progress. For now the app runs in demo mode: it pairs with a simulated backend and shows realistic, fixed data, so everything can be checked on a real bar. The Stride Bar backend, which does the Strava side, is being built alongside.
+No account to create and nothing to copy: the bar shows a code, you type it on your phone and connect Strava, and it is paired in thirty seconds.
 
-## Pairing
+App id: `com.thomascarvalho.stridebar`. It needs a bar with HTTP API 27.12.0 or later, and was developed and tested on firmware 1.5.1 (HTTP API 27.16.0).
 
-No account to create and nothing to copy: the bar shows a six-letter code and an address. Open the address on your phone, type the code, connect your Strava account, and the bar says hello and shows your stats. The bar stays paired across restarts, and shows its last stats the moment it starts.
+![The front display with the week, the year against its goal, the last run, the countdown to a race, the pairing code and the hello, and the back display with the week and the last run](docs/screens.svg)
 
-In the demo, the code is `K7F29Q` and the pairing goes through by itself after 10 seconds.
+These are screen captures taken from the bar in demo mode, redrawn as LED dots for the front and as pixels for the back. The captures themselves, at the bar's native resolution, are in [`screenshots/`](screenshots/).
 
-App id: `com.thomascarvalho.stridebar`. Developed and tested on firmware 1.5.1 (HTTP API 27.16.0).
+> **Status:** the app is complete and runs in demo mode (`BASE_URL = "demo"` in `src/config.ts`): it pairs with a simulated server and shows realistic, fixed data. It goes live once the Stride Bar server is deployed.
+
+## How it works
+
+The bar never talks to Strava. A small server, the Stride Bar backend, holds the connection to Strava: it signs you in with Strava's own page, keeps your access encrypted, adds up your activities and hands the bar a summary of a few hundred bytes. The bar only knows a random device token, given at pairing.
+
+1. The bar shows a six-letter code, then the address to type it at.
+2. On your phone, open the address, type the code and tap Connect with Strava.
+3. The bar says hello and shows your stats. It stays paired across restarts, and shows its last stats the moment it starts.
 
 ## Screens
+
+Turn the wheel to go from one to the next.
 
 | Screen | Front |
 | --- | --- |
 | Week | the week's kilometres, `WEEK`, `OF 30` and a gauge towards the weekly goal, green once it is reached |
 | Year | the year's kilometres, `YEAR`, how far ahead (green) or behind (orange) the goal's pace you are, and a gauge with a white mark where you should be today |
 | Last activity | three pages of 3 seconds: distance, pace (`5:06 /km`) or speed (`28 km/h`), climbing (`+85 m`); and when it was (`TODAY`, `FRI`, `21 NOV`) |
-| Pairing | the code to type on your phone for 3 seconds, then the address to type it at, scrolling |
 | Race | the days left to your race (`134 days`), `RACE` and its name, scrolling if it is long; `RACE DAY` on the day. Only with a race date in the settings, and gone the day after |
-| Hello | `HI ALEX!` for 2 seconds once the pairing goes through |
 
-The back display spells each one out: `23.4 km of 30 km`, `3 activities, 2h14, +210 m`.
+The back display spells each one out (`23.4 km of 30 km`, `3 activities, 2h14, +210 m`), with the controls and the time of the last update.
 
 ## Controls
 
@@ -35,11 +43,9 @@ The back display spells each one out: `23.4 km of 30 km`, `3 activities, 2h14, +
 | Big button | auto rotate on or off, until the app is closed: 8 seconds a screen, the last activity long enough for its three pages |
 | Back | quit |
 
-Unlinking tells the server to forget the bar; the bar forgets the account and shows a new pairing code.
-
 ## Updates
 
-The stats are fetched when the app starts and every 10 minutes after that. The bar shows the last ones it had the moment it starts, and keeps them on screen when the server does not answer: an orange mark in the top right corner says they may be stale, and the back says when they are from. Without Wi-Fi the bar says NO WI-FI and checks again every 30 seconds.
+The stats are fetched when the app starts and every 10 minutes after that. When the server does not answer, the bar keeps the last stats on screen: an orange mark in the top right corner says they may be stale, and the back says when they are from. Without Wi-Fi the bar says NO WI-FI and checks again every 30 seconds.
 
 When a new activity comes in, the bar plays a short chime and shows it.
 
@@ -55,11 +61,29 @@ Changed on the bar (Apps, Stride Bar, Setup) or in its web interface. The app re
 | Race name | text | empty | shown under the countdown |
 | Race date | YYYY-MM-DD | empty | the race screen shows only with a valid date |
 | Sound | on/off | on | a chime when a new activity comes in |
-| Auto rotate | on/off | off | go through the screens at startup |
+| Auto rotate | on/off | off | go through the screens from the start |
 
-The race name and date are text: the bar's own Setup cannot edit them, set them in the bar's web interface.
+The race name and date are text: the bar's own Setup cannot edit them, set them in the bar's web interface. The app never changes the bar's volume.
 
-## From source
+## Your data
+
+The server reads your profile's first name and your activities (distance, moving time, climbing, date, sport), with Strava's `activity:read_all` permission so that private activities count too. It keeps your Strava access encrypted and the last summary for a few minutes, nothing else. Unlinking the bar (OK held) deletes its link on the server, and the server forgets you when your last bar is unlinked or when you revoke Stride Bar in your Strava settings.
+
+Stride Bar is not made by or affiliated with Strava.
+
+## Installation
+
+### From a release
+
+Download `com.thomascarvalho.stridebar-<version>.tgz` from the [latest release](https://github.com/thomascarvalho/busy-stride-bar/releases/latest), then send it to the bar connected over USB:
+
+```sh
+npx -p @busy-app/cli busy-cli app install com.thomascarvalho.stridebar-0.1.0.tgz
+```
+
+Over Wi-Fi, HTTP API access must be enabled in the bar's web interface (Network, then HTTP API). Add `--addr <host>` to the command, plus `--password <password>` if password protection is on.
+
+### From source
 
 Requires Node 24 (not Node 26), pnpm, and a BUSY Bar connected over USB or reachable over Wi-Fi.
 
@@ -68,9 +92,33 @@ pnpm install
 pnpm build          # produces dist/com.thomascarvalho.stridebar.tgz
 pnpm app:install    # uploads the package to the bar (USB, 10.0.4.20)
 pnpm app:run        # launches the app
+```
+
+## Development
+
+```sh
 pnpm test           # unit tests, on Node, no bar needed
 pnpm typecheck
+pnpm sounds         # regenerates src/sounds/activity.snd
+pnpm icons          # regenerates the two app icons in src/appmeta/
+pnpm screens        # redraws docs/screens.svg from the captures in screenshots/
 ```
+
+With `BASE_URL = "demo"` the app runs against a simulated server: the code is `K7F29Q` and the pairing goes through by itself after 10 seconds. There is no secret in this repository; see [`CLAUDE.md`](CLAUDE.md) for the architecture and for trying the app against a local server.
+
+| File | Role |
+| --- | --- |
+| `src/machine.ts` | the state machine: pairing, hello, loading, stats, offline, unlinking; events and timestamps in, state, one request and a sound out |
+| `src/api.ts` | the calls to the server, with a timeout; statuses become replies |
+| `src/screens/` | state → elements for both displays, and when the picture next changes |
+| `src/storage.ts`, `src/settings.ts` | the device token and the last stats; the settings |
+| `src/summary.ts`, `src/format.ts`, `src/calendar.ts` | the server's summary, how figures read, local days |
+| `src/fonts.ts` | the width of every character in the fonts used, measured on the bar |
+| `src/demo.ts` | the simulated server and its data |
+| `src/painter.ts` | sends the bar only the elements that changed, one request at a time |
+| `src/main.ts` | wiring: input, the one timer, requests, sounds, cleanup on exit |
+| `shared/device.ts` | HTTP client for the bar |
+| `test/` | unit tests for everything above except `main.ts` and `device.ts` |
 
 ## License
 

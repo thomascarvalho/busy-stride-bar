@@ -4,6 +4,6 @@
   "name": "Stride Bar",
   "version": "0.1.0",
   "api_version": "27.12.0",
-  "description": "Your running and riding stats on the BUSY Bar",
+  "description": "Your running and riding stats on the BUSY Bar. Compatible with Strava.",
   "author": "Thomas Carvalho"
 }

@@ -2,7 +2,7 @@
   "name": "stride-bar",
   "private": true,
   "version": "0.1.0",
-  "description": "Your running and riding stats on the BUSY Bar",
+  "description": "Your running and riding stats on the BUSY Bar. Compatible with Strava.",
   "author": "Thomas Carvalho",
   "license": "MIT",
   "type": "module",
@@ -15,7 +15,8 @@
     "app:run": "busy-cli app run",
     "app:stop": "busy-cli app stop",
     "icons": "node tools/make-icons.mjs",
-    "sounds": "node tools/make-sounds.mjs"
+    "sounds": "node tools/make-sounds.mjs",
+    "screens": "node tools/make-screens.mjs"
   },
   "engines": {
     "node": ">=24 <26"
