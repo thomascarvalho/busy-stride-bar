@@ -14,12 +14,12 @@ export interface Summary {
   weeks?: number[];
   /** Weeks in a row with an activity; `more` when it goes back further than the backend looked. */
   streak?: { weeks: number; more: boolean };
-  month?: { km: number; count: number };
+  month?: { km: number; count: number; elev_m?: number; moving_s?: number };
   /** Kilometres of each day of the month, the 1st first. */
   month_days?: number[];
   /** Kilometres of each month of the year, January first. */
   months?: number[];
-  ytd: { km: number; count: number; elev_m?: number; longest_km?: number; longest_date?: string | null };
+  ytd: { km: number; count: number; elev_m?: number; moving_s?: number; longest_km?: number; longest_date?: string | null };
   /** Null until the athlete has an activity of the chosen sport. */
   last: LastActivity | null;
 }
@@ -99,7 +99,12 @@ export function readSummary(raw: unknown): Summary | null {
   if (months !== null) summary.months = months;
   const { streak, month } = raw;
   if (isObject(streak) && isCount(streak.weeks) && typeof streak.more === "boolean") summary.streak = { weeks: streak.weeks, more: streak.more };
-  if (isObject(month) && isNumber(month.km) && isCount(month.count)) summary.month = { km: month.km, count: month.count };
+  if (isObject(month) && isNumber(month.km) && isCount(month.count)) {
+    summary.month = { km: month.km, count: month.count };
+    if (isNumber(month.elev_m)) summary.month.elev_m = month.elev_m;
+    if (isNumber(month.moving_s)) summary.month.moving_s = month.moving_s;
+  }
+  if (isNumber(ytd.moving_s)) summary.ytd.moving_s = ytd.moving_s;
   if (isNumber(ytd.elev_m)) summary.ytd.elev_m = ytd.elev_m;
   if (isNumber(ytd.longest_km)) {
     summary.ytd.longest_km = ytd.longest_km;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dayNumber } from "../src/calendar.ts";
-import { formatElevation, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../src/format.ts";
+import { formatElevation, formatHours, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../src/format.ts";
 
 test("distances: one decimal under 100 km, whole kilometres under 10,000, then thousands", () => {
   assert.equal(formatKm(0), "0");
@@ -55,4 +55,10 @@ test("when an activity was: today, yesterday, a weekday within a week, else a da
   assert.deepEqual(relativeDay(today - 6, today), ["SUN"]);
   assert.deepEqual(relativeDay(today - 7, today), ["21 NOV"]);
   assert.deepEqual(relativeDay(dayNumber("2026-01-02")!, today), ["2 JAN"]);
+});
+
+test("long moving times: minutes, hours with a decimal under 10, whole hours", () => {
+  assert.deepEqual(formatHours(45 * 60), { value: "45", unit: "min" });
+  assert.deepEqual(formatHours(7.75 * 3600), { value: "7.8", unit: "h" });
+  assert.deepEqual(formatHours(412_800), { value: "115", unit: "h" });
 });

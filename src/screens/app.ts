@@ -7,7 +7,7 @@ import type { Goals, Summary } from "../summary.ts";
 import { box, COLORS, FRONT } from "./common.ts";
 import { confirmFrame, helloFrame, offlineFrame, unlinkingFrame, waitingFrame } from "./messages.ts";
 import { pairingFrame, pairingPage } from "./pairing.ts";
-import { lastFrame, lastPages, monthFrame, streakFrame, trendFrame, weekFrame, yearFrame, yearPages } from "./stats.ts";
+import { lastFrame, lastPages, monthFrame, monthPages, streakFrame, trendFrame, weekFrame, yearFrame, yearPages } from "./stats.ts";
 
 /** The year and the last activity cycle through their pages at this pace. */
 export const PAGE_MS = 3000;
@@ -121,7 +121,7 @@ export function frame(state: State, { now, today, offsetMinutes, address, goals,
 
   if (screen === "week") return still_(weekFrame(view));
   if (screen === "weeks") return still_(trendFrame(view));
-  if (screen === "month") return still_(monthFrame(view));
+  if (screen === "month") return paged(monthPages(state.summary).length, (page) => monthFrame(view, page));
   if (screen === "streak") return still_(streakFrame(view));
   if (screen === "year") return paged(yearPages(state.summary).length, (page) => yearFrame(view, page));
   return paged(lastPages(state.summary.last).length, (page) => lastFrame(view, page));

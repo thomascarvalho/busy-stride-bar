@@ -45,7 +45,9 @@ function demoMonth(today: number, kind: "run" | "ride"): Pick<Summary, "month" |
   const km = Math.round(month_days.reduce((a, b) => a + b, 0) * 10) / 10;
   const past = kind === "run" ? [96, 104, 121, 133, 118, 142, 87, 110, 125, 131, 128, 0] : [310, 280, 420, 512, 610, 702, 655, 590, 470, 380, 330, 0];
   const months = past.map((value, i) => (i < date.getUTCMonth() ? value : i === date.getUTCMonth() ? km : 0));
-  return { month: { km, count: month_days.filter((d) => d > 0).length }, month_days, months };
+  const ratio = kind === "run" ? { elev: 9, moving: 330 } : { elev: 12, moving: 127 };
+  const month = { km, count: month_days.filter((d) => d > 0).length, elev_m: Math.round(km * ratio.elev), moving_s: Math.round(km * ratio.moving) };
+  return { month, month_days, months };
 }
 
 /** A runner's week, 12 weeks, month and year, with a 10.2 km run yesterday that set two PRs. */
@@ -59,7 +61,7 @@ export function demoSummary(today: number): Summary {
       { daysAgo: 5, km: 8.0 },
     ]),
     ...demoMonth(today, "run"),
-    ytd: { km: 1234.5, count: 142, elev_m: 8450, longest_km: 42.2, longest_date: `${yearOf(today)}-04-12` },
+    ytd: { km: 1234.5, count: 142, elev_m: 8450, moving_s: 412_800, longest_km: 42.2, longest_date: `${yearOf(today)}-04-12` },
     last: {
       id: "12345678901",
       sport: "Run",
@@ -85,7 +87,7 @@ export function demoRide(today: number): Summary {
       { daysAgo: 2, km: 48.3 },
     ]),
     ...demoMonth(today, "ride"),
-    ytd: { km: 4210.2, count: 96, elev_m: 38_210, longest_km: 162.4, longest_date: `${yearOf(today)}-06-21` },
+    ytd: { km: 4210.2, count: 96, elev_m: 38_210, moving_s: 534_600, longest_km: 162.4, longest_date: `${yearOf(today)}-06-21` },
     last: {
       id: "12345678902",
       sport: "Ride",

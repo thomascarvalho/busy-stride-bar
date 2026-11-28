@@ -140,7 +140,7 @@ const svg = [
   `<rect width="1200" height="${HEIGHT}" rx="18" fill="#0d1117"/>`,
   front("week-front.png", LEFT, 40, "Week", "Kilometres, and each day as a bar: today in white"),
   front("weeks-front.png", RIGHT, 40, "12 weeks", "The trend, and the weekly average"),
-  front("year-front.png", LEFT, 40 + ROW, "Year", "Kilometres, then climbing and the longest, in turn"),
+  front("year-front.png", LEFT, 40 + ROW, "Year", "Kilometres, then climbing and hours, in turn"),
   front("streak-front.png", RIGHT, 40 + ROW, "Streak", "Weeks in a row, and the last 12 along the bottom"),
   front("last-pace-front.png", LEFT, 40 + 2 * ROW, "Last run", "Distance, pace, climbing, PRs and kudos, in turn"),
   front("last-records-front.png", RIGHT, 40 + 2 * ROW, "Personal records", "In green, with a fanfare when they come in"),

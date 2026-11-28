@@ -3,7 +3,7 @@
 
 import type { DisplayElement, TextElement } from "@shared/device";
 import { dayNumber, weekday, yearProgress } from "../calendar.ts";
-import { formatElevation, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../format.ts";
+import { formatElevation, formatHours, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../format.ts";
 import type { Sport } from "../settings.ts";
 import { isRide, type Goals, type LastActivity, type Summary } from "../summary.ts";
 import { back, bars, bigLeft, box, COLORS, context, FRONT, gauge, label, span, STATS_HELP, strip, text, unitAfter } from "./common.ts";
@@ -35,12 +35,7 @@ const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/** "12 APR" for the front, "Sun 12 Apr" for the back. */
-function shortDate(day: number): string {
-  const date = new Date(day * 86_400_000);
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
-}
-
+/** "Sun 12 Apr", for the back. */
 function longDate(day: number): string {
   const date = new Date(day * 86_400_000);
   const month = MONTH_NAMES[date.getUTCMonth()]!.slice(0, 3);
@@ -168,17 +163,46 @@ function slotColor(km: number, current: boolean, color: string): string {
   return current ? COLORS.plain : color;
 }
 
-export function monthFrame({ summary, today, help = STATS_HELP, sport }: StatsView): DisplayElement[] {
+/** The pages the month and the year cycle through: the distance, then the climbing and the moving time when known. */
+export type PeriodPage = "total" | "climb" | "time";
+
+function periodPages(elev: number | undefined, moving: number | undefined): PeriodPage[] {
+  const pages: PeriodPage[] = ["total"];
+  if ((elev ?? 0) > 0) pages.push("climb");
+  if ((moving ?? 0) > 0) pages.push("time");
+  return pages;
+}
+
+export function monthPages(summary: Summary): PeriodPage[] {
+  return periodPages(summary.month?.elev_m, summary.month?.moving_s);
+}
+
+/** A period page's big figure: the kilometres, the metres climbed (no "+", narrower) or the hours. */
+function periodFigure(page: PeriodPage, km: number, elev: number, moving: number): Figure {
+  if (page === "climb") return { value: String(Math.round(elev)), unit: "m" };
+  if (page === "time") return formatHours(moving);
+  return { value: formatKm(km), unit: "km" };
+}
+
+export function monthFrame({ summary, today, help = STATS_HELP, sport }: StatsView, pageIndex = 0): DisplayElement[] {
   const month = summary.month ?? { km: 0, count: 0 };
+  const elev = month.elev_m ?? 0;
+  const moving = month.moving_s ?? 0;
   const date = new Date(today * 86_400_000);
   const index = date.getUTCMonth();
   const todayIndex = date.getUTCDate() - 1;
+  const pages = monthPages(summary);
+  const page = pages[pageIndex % pages.length]!;
+  const figures = pages.map((each) => periodFigure(each, month.km, elev, moving));
+  const line = page === "total" ? countLine(month.count, sport) : page === "climb" ? "climb" : "moving";
   // One dot per day of the month up to today, cyan when there was an activity: the month at a glance.
   const days = summary.month_days ?? [];
+  const backValue =
+    page === "climb" ? `${formatElevation(elev)} m climbed` : page === "time" ? `${formatMoving(moving)} on the move` : `${formatKm(month.km)} km`;
   return [
-    ...figure({ value: formatKm(month.km), unit: "km" }, COLORS.month, MONTHS[index]!, [countLine(month.count, sport)], COLORS.plain),
+    ...figure(figures[pages.indexOf(page)]!, COLORS.month, MONTHS[index]!, [line], COLORS.plain, figures, false),
     ...strip("mday", days.length, { x: FRONT.left, width: 1, gap: 1 }, (i) => (i > todayIndex ? null : slotColor(days[i] ?? 0, i === todayIndex, COLORS.month))),
-    ...back(MONTH_NAMES[index]!.toUpperCase(), `${formatKm(month.km)} km`, countLine(month.count, sport), help),
+    ...back(MONTH_NAMES[index]!.toUpperCase(), backValue, countLine(month.count, sport), help),
   ];
 }
 
@@ -189,31 +213,20 @@ export function yearPace(km: number, goal: number, today: number): { expected: n
   return { expected, delta: Math.round(km - expected) };
 }
 
-/** The pages the year cycles through: the distance, then the climbing and the longest activity when known. */
-export type YearPage = "total" | "climb" | "longest";
-
-export function yearPages(summary: Summary): YearPage[] {
-  const pages: YearPage[] = ["total"];
-  if ((summary.ytd.elev_m ?? 0) > 0) pages.push("climb");
-  if ((summary.ytd.longest_km ?? 0) > 0) pages.push("longest");
-  return pages;
+export function yearPages(summary: Summary): PeriodPage[] {
+  return periodPages(summary.ytd.elev_m, summary.ytd.moving_s);
 }
 
 export function yearFrame({ summary, goals, today, help = STATS_HELP, sport }: StatsView, pageIndex = 0): DisplayElement[] {
   const { km, count } = summary.ytd;
   const elev = summary.ytd.elev_m ?? 0;
-  const longest = summary.ytd.longest_km ?? 0;
-  const longestDay = summary.ytd.longest_date ? dayNumber(summary.ytd.longest_date) : null;
+  const moving = summary.ytd.moving_s ?? 0;
   const goal = goals.yearlyKm;
   const pages = yearPages(summary);
   const page = pages[pageIndex % pages.length]!;
 
-  const figures = pages.map((each): Figure => {
-    // No "+" on the year's climbing: without it, "YEAR" stays in bold on every page.
-    if (each === "climb") return { value: String(Math.round(elev)), unit: "m" };
-    if (each === "longest") return { value: formatKm(longest), unit: "km" };
-    return { value: formatKm(km), unit: "km" };
-  });
+  // No "+" on the climbing: without it, "YEAR" stays in bold on every page.
+  const figures = pages.map((each) => periodFigure(each, km, elev, moving));
   const shown = figures[pages.indexOf(page)]!;
 
   let lines: string[];
@@ -243,10 +256,10 @@ export function yearFrame({ summary, goals, today, help = STATS_HELP, sport }: S
     lines = ["climb"];
     backValue = `${formatElevation(elev)} m climbed`;
     backDetail = `In ${countLine(count, sport)}`;
-  } else if (page === "longest") {
-    lines = longestDay === null ? ["longest"] : [shortDate(longestDay), "longest"];
-    backValue = `${formatKm(longest)} km, the longest`;
-    backDetail = longestDay === null ? "This year" : `On ${longDate(longestDay)}`;
+  } else if (page === "time") {
+    lines = ["moving"];
+    backValue = `${formatMoving(moving)} on the move`;
+    backDetail = `In ${countLine(count, sport)}`;
   }
 
   // The months along the bottom, gold when there was an activity, up to the current one. The

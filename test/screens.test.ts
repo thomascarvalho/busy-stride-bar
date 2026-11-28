@@ -6,7 +6,7 @@ import { measured } from "../src/fonts.ts";
 import { crowds, extent, inside } from "../src/screens/common.ts";
 import { pairingFrame, pairingPage } from "../src/screens/pairing.ts";
 import { confirmFrame, displayName, helloFrame, unlinkingFrame, waitingFrame } from "../src/screens/messages.ts";
-import { countLine, lastFrame, lastPages, monthFrame, streakFrame, trendFrame, weekFrame, weeklyAverage, yearFrame, yearPages, yearPace, type StatsView } from "../src/screens/stats.ts";
+import { countLine, lastFrame, lastPages, monthFrame, monthPages, streakFrame, trendFrame, weekFrame, weeklyAverage, yearFrame, yearPages, yearPace, type StatsView } from "../src/screens/stats.ts";
 import { demoRide, demoSummary } from "../src/demo.ts";
 import { DEFAULT_GOALS, type LastActivity, type Summary } from "../src/summary.ts";
 
@@ -283,6 +283,16 @@ test("the month, named after itself, in cyan, with a dot per day up to today", (
   assert.ok(dots.every((d) => d.y === 15 && d.x + d.width - 1 <= 71));
 });
 
+test("the month cycles through its distance, climbing and time too", () => {
+  const s = { ...summary(0, 0, null), month: { km: 84.6, count: 11, elev_m: 760, moving_s: 27_900 } };
+  assert.deepEqual(monthPages(s), ["total", "climb", "time"]);
+  const page = (i: number) => frontTexts(monthFrame({ summary: s, goals: DEFAULT_GOALS, today: TODAY }, i)).map((el) => el.text);
+  assert.deepEqual(page(1), ["760", "m", "NOV", "climb"]);
+  assert.deepEqual(page(2), ["7.8", "h", "NOV", "moving"]);
+  for (const i of [0, 1, 2]) assertLayout(monthFrame({ summary: s, goals: DEFAULT_GOALS, today: TODAY }, i), `month page ${i}`);
+  assert.deepEqual(monthPages({ ...summary(0, 0, null), month: { km: 3, count: 1 } }), ["total"]);
+});
+
 test("the year in gold, with a segment per month up to the current one", () => {
   const months = [96, 0, 121, 133, 118, 142, 87, 110, 125, 131, 128, 0];
   const s = { ...summary(0, 1234.5, null), months };
@@ -297,14 +307,14 @@ test("the year in gold, with a segment per month up to the current one", () => {
   assert.equal(rects(yearFrame({ summary: s, goals: GOAL_30_1500, today: TODAY }, 0), "mon").length, 0);
 });
 
-test("the year cycles through its total, its climbing and its longest activity", () => {
-  const s = { ...summary(0, 1234.5, null), ytd: { km: 1234.5, count: 142, elev_m: 8450, longest_km: 42.2, longest_date: "2026-04-12" } };
-  assert.deepEqual(yearPages(s), ["total", "climb", "longest"]);
+test("the year cycles through its total, its climbing and its moving time", () => {
+  const s = { ...summary(0, 1234.5, null), ytd: { km: 1234.5, count: 142, elev_m: 8450, moving_s: 412_800, longest_km: 42.2, longest_date: "2026-04-12" } };
+  assert.deepEqual(yearPages(s), ["total", "climb", "time"]);
   assert.deepEqual(yearPages(summary(0, 10, null)), ["total"]);
   const page = (i: number, goals = DEFAULT_GOALS) => frontTexts(yearFrame({ summary: s, goals, today: TODAY }, i)).map((el) => el.text);
   assert.deepEqual(page(0), ["1235", "km", "YEAR", "142 runs"]);
   assert.deepEqual(page(1), ["8450", "m", "YEAR", "climb"]);
-  assert.deepEqual(page(2), ["42.2", "km", "YEAR", "12 APR"]);
+  assert.deepEqual(page(2), ["115", "h", "YEAR", "moving"]);
   // With a goal: the pace on the first page, the gauge on every page and no page marks.
   assert.equal(page(0, { weeklyKm: 0, yearlyKm: 1500 })[3], "-126 KM");
   const withGoal = yearFrame({ summary: s, goals: { weeklyKm: 0, yearlyKm: 1500 }, today: TODAY }, 1);

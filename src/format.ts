@@ -63,3 +63,11 @@ export function relativeDay(day: number, today: number): string[] {
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** A long moving time for the big digits, with its unit: "45" min, "7.5" h, "142" h. */
+export function formatHours(seconds: number): { value: string; unit: string } {
+  const minutes = Math.round(Math.max(0, seconds) / 60);
+  if (minutes < 60) return { value: String(minutes), unit: "min" };
+  const hours = minutes / 60;
+  return { value: hours < 10 ? (Math.round(hours * 10) / 10).toFixed(1) : String(Math.round(hours)), unit: "h" };
+}
