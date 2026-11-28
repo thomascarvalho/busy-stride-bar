@@ -21,7 +21,7 @@ export interface Shown {
 }
 
 /** Each screen stays this long while rotating; one with pages, long enough for all of them. */
-export const ROTATE_MS = 8000;
+export const ROTATE_MS = 15_000;
 
 export interface Context {
   now: number;

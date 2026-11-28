@@ -44,7 +44,7 @@ The back display spells each one out (`23.4 km`, `3 runs, 2h14, +210 m`), with t
 | Wheel | the next or the previous screen |
 | OK | fetch the stats now (a white mark in the top right corner while it does) |
 | OK, held | unlink the bar: it asks first, the big button confirms, the wheel or OK cancels |
-| Big button | auto rotate on or off, until the app is closed: 8 seconds a screen, the last activity long enough for its three pages |
+| Big button | auto rotate on or off, until the app is closed: 15 seconds a screen, the last activity long enough for its three pages |
 | Back | quit |
 
 ## Updates

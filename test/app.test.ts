@@ -78,14 +78,14 @@ test("the screens in order, and one without data gives way to the next", () => {
   assert.deepEqual(titles, ["THIS WEEK", "12 WEEKS", "NOVEMBER", "THIS YEAR", "STREAK", "LAST RUN"]);
 });
 
-test("rotating: 8 s a screen, the last activity long enough for its three pages", () => {
+test("rotating: 15 s a screen, the last activity long enough for its three pages", () => {
   assert.equal(frame(stats(), context).msUntilRotate, Infinity);
   assert.equal(frame(stats({ rotate: true }), context).msUntilRotate, ROTATE_MS);
-  assert.equal(frame(stats({ rotate: true, shownAt: NOW - 3000 }), context).msUntilRotate, 5000);
+  assert.equal(frame(stats({ rotate: true, shownAt: NOW - 3000 }), context).msUntilRotate, 12_000);
   // The last activity has five pages here (distance, pace, climbing, PRs, kudos): 15 s.
   assert.equal(frame(stats({ rotate: true, index: 5 }), context).msUntilRotate, 5 * PAGE_MS);
-  // The year has three: 9 s.
-  assert.equal(frame(stats({ rotate: true, index: 3 }), context).msUntilRotate, 3 * PAGE_MS);
+  // The year has three, 9 s: the 15 s cover them.
+  assert.equal(frame(stats({ rotate: true, index: 3 }), context).msUntilRotate, ROTATE_MS);
   assert.equal(frame(stats({ rotate: true, view: "confirm" }), context).msUntilRotate, Infinity);
 });
 

@@ -32,7 +32,7 @@
     "auto_rotate": {
       "type": "boolean",
       "label": "Auto rotate",
-      "description": "Go through the screens by themselves, 8 seconds each. The big button turns it on or off until the app is closed.",
+      "description": "Go through the screens by themselves, 15 seconds each. The big button turns it on or off until the app is closed.",
       "default": false
     }
   }
