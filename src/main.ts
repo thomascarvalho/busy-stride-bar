@@ -17,7 +17,7 @@ const APP = manifest.id;
 const ALREADY_GONE = "HTTP 400";
 const NOTHING_PLAYING = "HTTP 410";
 
-const SOUNDS: Record<Cue, string> = { new_activity: "sounds/activity.snd" };
+const SOUNDS: Record<Cue, string> = { new_activity: "sounds/activity.snd", new_pr: "sounds/record.snd" };
 
 /** How long after a draw the device did not take the frame is sent again. */
 const RETRY_MS = 1000;
@@ -92,7 +92,6 @@ function paint(now: number): void {
     offsetMinutes,
     address: PAIR_ADDRESS,
     goals: { weeklyKm: settings.weeklyGoalKm, yearlyKm: settings.yearlyGoalKm },
-    race: settings.raceDay === null ? null : { name: settings.raceName, day: settings.raceDay },
     sport: settings.sport,
   });
   changesIn = shown.msUntilChange;

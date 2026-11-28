@@ -134,18 +134,18 @@ const BACK_Y = 40 + 3 * ROW;
 const HEIGHT = BACK_Y + BACK_H + 80;
 
 const svg = [
-  `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${HEIGHT}" viewBox="0 0 1200 ${HEIGHT}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Stride Bar on the BUSY Bar: the front display with the week, the year against its goal, the last run, the countdown to a race, the pairing code and the hello, and the back display with the week and the last run">`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${HEIGHT}" viewBox="0 0 1200 ${HEIGHT}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Stride Bar on the BUSY Bar: the front display with the week and its days, the last 12 weeks, the year, the streak, the last run and its personal records, and the back display with the week and the last run">`,
   `<defs><pattern id="off" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse"><circle cx="${PITCH / 2}" cy="${PITCH / 2}" r="${RADIUS}" fill="#17191c"/></pattern>`,
   `<filter id="glow" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="3.5"/></filter></defs>`,
   `<rect width="1200" height="${HEIGHT}" rx="18" fill="#0d1117"/>`,
-  front("week-front.png", LEFT, 40, "Week", "Kilometres and a gauge towards the weekly goal"),
-  front("year-front.png", RIGHT, 40, "Year", "Behind the goal's pace: the white mark is where to be today"),
-  front("last-pace-front.png", LEFT, 40 + ROW, "Last run", "Distance, pace and climbing, in turn"),
-  front("race-front.png", RIGHT, 40 + ROW, "Race", "The days left, and the race's name scrolling"),
-  front("pairing-code-front.png", LEFT, 40 + 2 * ROW, "Pairing", "Type this code on your phone"),
-  front("hello-front.png", RIGHT, 40 + 2 * ROW, "Paired", "Hello, then the stats"),
+  front("week-front.png", LEFT, 40, "Week", "Kilometres, and each day as a bar: today in white"),
+  front("weeks-front.png", RIGHT, 40, "12 weeks", "The trend, and the weekly average"),
+  front("year-front.png", LEFT, 40 + ROW, "Year", "Kilometres, then climbing and the longest, in turn"),
+  front("streak-front.png", RIGHT, 40 + ROW, "Streak", "Weeks in a row with at least one run"),
+  front("last-pace-front.png", LEFT, 40 + 2 * ROW, "Last run", "Distance, pace, climbing, PRs and kudos, in turn"),
+  front("last-records-front.png", RIGHT, 40 + 2 * ROW, "Personal records", "In green, with a fanfare when they come in"),
   back("week-back.png", LEFT, BACK_Y, "Back display", "The week in full, the controls, when it was updated"),
-  back("last-pace-back.png", RIGHT, BACK_Y, "Back display, last run", "Distance, pace, moving time, climbing, when"),
+  back("last-pace-back.png", RIGHT, BACK_Y, "Back display, last run", "Distance, pace, time, climbing, PRs, kudos, when"),
   `</svg>`,
 ].join("\n");
 

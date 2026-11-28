@@ -52,8 +52,8 @@ export interface State {
   /** The Wi-Fi is down: no request to the backend until it is back. */
   offline: boolean;
   /**
-   * Which stats screen is up, counted without bound: the screens are taken modulo their number,
-   * which changes when the race screen comes and goes.
+   * Which stats screen is up, counted without bound over `STATS`, in both directions; a screen
+   * the summary has no data for gives way to the next one (`screenAt()` in screens/app.ts).
    */
   index: number;
   /** The screens go by themselves. */
@@ -77,8 +77,8 @@ export type Event =
   /** Time for the next screen, while rotating. */
   | { type: "rotate" };
 
-/** A sound to play. */
-export type Cue = "new_activity";
+/** A sound to play: a new activity, or one with a personal record. */
+export type Cue = "new_activity" | "new_pr";
 
 export interface Step {
   state: State;
@@ -89,11 +89,14 @@ export interface Step {
   cue: Cue | null;
 }
 
-/** The stats screens the wheel goes through; the race screen comes last, when there is a race. */
-export const STATS = ["week", "year", "last", "race"] as const;
+/**
+ * The stats screens the wheel goes through. One whose data the summary lacks (a summary from
+ * before it existed) is skipped.
+ */
+export const STATS = ["week", "weeks", "month", "year", "streak", "last"] as const;
 export type StatsScreen = (typeof STATS)[number];
-/** Where the last activity is, whether or not the race screen is there. */
-const LAST_INDEX = 2;
+/** Where a new activity sends the screens. */
+const LAST_INDEX = STATS.indexOf("last");
 
 /** Waits after failures in a row: 5 s, 10 s, 20 s... up to `max`. */
 export function backoff(failures: number, first: number, max: number): number {
@@ -180,7 +183,8 @@ function received(state: State, summary: Summary, now: number): Outcome {
   const fresh = id !== null && state.lastActivityId !== null && id !== state.lastActivityId;
   next = { ...next, lastActivityId: id ?? state.lastActivityId };
   if (fresh && next.view === "stats") next = { ...next, index: LAST_INDEX, shownAt: now };
-  return { state: next, save: true, cue: fresh ? "new_activity" : null };
+  const cue: Cue | null = !fresh ? null : (summary.last?.pr_count ?? 0) > 0 ? "new_pr" : "new_activity";
+  return { state: next, save: true, cue };
 }
 
 /** A request went unanswered: maybe the Wi-Fi, which is checked at once. */

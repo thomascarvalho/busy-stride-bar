@@ -49,3 +49,6 @@ mkdirSync(OUT, { recursive: true });
 
 // A new activity came in: two bright notes going up, a fourth apart. Short and friendly.
 write("activity.snd", [chime(1175, 0.14), chime(1568, 0.4)]);
+
+// A new activity with a personal record: a quick arpeggio up, the top note held. Clearly more than the chime.
+write("record.snd", [chime(1175, 0.1), chime(1568, 0.1), chime(1976, 0.1), chime(2349, 0.55)]);

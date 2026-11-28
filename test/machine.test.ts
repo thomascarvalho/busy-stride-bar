@@ -286,8 +286,9 @@ test("a new activity chimes and shows the last activity; the first summary does 
   const newer = { ...SUMMARY, last: { ...SUMMARY.last!, id: "777" } };
   bar.wait();
   bar.reply({ type: "summary", summary: newer });
-  assert.deepEqual(bar.cues, ["new_activity"]);
-  assert.equal(bar.state.index, 2);
+  // The demo's last run set two PRs: the record sound.
+  assert.deepEqual(bar.cues, ["new_pr"]);
+  assert.equal(bar.state.index, 5, "the last activity's screen");
   assert.equal(bar.state.shownAt, bar.now);
   assert.equal((bar.saved[bar.saved.length - 1] as { last_activity_id: string }).last_activity_id, "777");
 
@@ -299,8 +300,8 @@ test("a new activity chimes and shows the last activity; the first summary does 
 
 test("a stored last activity is compared with the first summary after launch", () => {
   const bar = new Bar({ device_token: OLD, last_activity_id: "old", last_summary: SUMMARY });
-  bar.reply({ type: "summary", summary: SUMMARY });
-  assert.deepEqual(bar.cues, ["new_activity"]);
+  bar.reply({ type: "summary", summary: { ...SUMMARY, last: { ...SUMMARY.last!, pr_count: 0 } } });
+  assert.deepEqual(bar.cues, ["new_activity"], "no PR: the plain chime");
 });
 
 test("pairing again forgets the last activity: no chime for the new account's first summary", () => {

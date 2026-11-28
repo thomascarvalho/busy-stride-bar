@@ -1,28 +1,91 @@
 // What the app shows in demo mode (BASE_URL = "demo"): a realistic, fixed summary. Pure.
 
-import { dateOf } from "./calendar.ts";
+import { dateOf, weekday } from "./calendar.ts";
 import type { Fetch, HttpResponse } from "./api.ts";
 import type { Summary } from "./summary.ts";
 
-/** A runner's week and year, with a 10.2 km run yesterday. */
+/** The last 11 complete weeks of the demo athlete, oldest first: one without a run, then eight in a row. */
+const PAST_WEEKS = { run: [28.1, 31.4, 0, 22.5, 35.2, 30.8, 41.0, 26.3, 33.9, 38.6, 29.4], ride: [120, 95.5, 0, 140.2, 88.4, 132.9, 160.3, 101.7, 118.8, 154.1, 126.6] };
+
+/**
+ * A week that agrees with its days: the activities `runs` days ago that fall in this week (Monday
+ * first), the streak counted from the weeks the way the backend counts it.
+ */
+function demo(today: number, kind: "run" | "ride", runs: { daysAgo: number; km: number }[]): Pick<Summary, "week" | "days" | "weeks" | "streak"> {
+  const todayIndex = weekday(today);
+  const days = [0, 0, 0, 0, 0, 0, 0];
+  let count = 0;
+  for (const { daysAgo, km } of runs) {
+    const index = todayIndex - daysAgo;
+    if (index < 0) continue;
+    days[index] = (days[index] ?? 0) + km;
+    count++;
+  }
+  const km = Math.round(days.reduce((a, b) => a + b, 0) * 10) / 10;
+  const weeks = [...PAST_WEEKS[kind], km];
+  let streak = 0;
+  for (let i = km > 0 ? weeks.length - 1 : weeks.length - 2; i >= 0 && (weeks[i] ?? 0) > 0; i--) streak++;
+  const ratio = kind === "run" ? { elev: 9, moving: 330 } : { elev: 12, moving: 127 };
+  return {
+    week: { km, count, elev_m: Math.round(km * ratio.elev), moving_s: Math.round(km * ratio.moving) },
+    days,
+    weeks,
+    streak: { weeks: streak, more: false },
+  };
+}
+
+const yearOf = (today: number) => new Date(today * 86_400_000).getUTCFullYear();
+
+/** A runner's week, 12 weeks, month and year, with a 10.2 km run yesterday that set two PRs. */
 export function demoSummary(today: number): Summary {
   return {
     v: 1,
     updated_at: `${dateOf(today)}T07:00:00Z`,
-    week: { km: 23.4, count: 3, elev_m: 210, moving_s: 8040 },
-    ytd: { km: 1234.5, count: 142 },
-    last: { id: "12345678901", sport: "Run", km: 10.2, moving_s: 3120, pace_s_per_km: 306, elev_m: 85, date: dateOf(today - 1) },
+    ...demo(today, "run", [
+      { daysAgo: 1, km: 10.2 },
+      { daysAgo: 3, km: 5.2 },
+      { daysAgo: 5, km: 8.0 },
+    ]),
+    month: { km: 84.6, count: 11 },
+    ytd: { km: 1234.5, count: 142, elev_m: 8450, longest_km: 42.2, longest_date: `${yearOf(today)}-04-12` },
+    last: {
+      id: "12345678901",
+      sport: "Run",
+      km: 10.2,
+      moving_s: 3120,
+      pace_s_per_km: 306,
+      elev_m: 85,
+      date: dateOf(today - 1),
+      pr_count: 2,
+      achievements: 5,
+      kudos: 14,
+    },
   };
 }
 
-/** The same athlete on a bike. */
+/** The same athlete on a bike, with a ride today. */
 export function demoRide(today: number): Summary {
   return {
     v: 1,
     updated_at: `${dateOf(today)}T07:00:00Z`,
-    week: { km: 112.6, count: 2, elev_m: 1340, moving_s: 15_120 },
-    ytd: { km: 4210.2, count: 96 },
-    last: { id: "12345678902", sport: "Ride", km: 64.3, moving_s: 8160, pace_s_per_km: 127, elev_m: 820, date: dateOf(today) },
+    ...demo(today, "ride", [
+      { daysAgo: 0, km: 64.3 },
+      { daysAgo: 2, km: 48.3 },
+    ]),
+    month: { km: 412.8, count: 7 },
+    ytd: { km: 4210.2, count: 96, elev_m: 38_210, longest_km: 162.4, longest_date: `${yearOf(today)}-06-21` },
+    last: {
+      id: "12345678902",
+      sport: "Ride",
+      km: 64.3,
+      moving_s: 8160,
+      pace_s_per_km: 127,
+      elev_m: 820,
+      date: dateOf(today),
+      pr_count: 0,
+      achievements: 1,
+      kudos: 6,
+    },
   };
 }
 

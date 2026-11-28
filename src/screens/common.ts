@@ -164,3 +164,32 @@ export function back(title: string, value: string, detail: string, help: readonl
 
 /** The help on the back of every stats screen, for now. */
 export const STATS_HELP: readonly string[] = ["Wheel: next   OK: refresh   Back: quit"];
+
+/**
+ * Columns of `values`, one per value, `barWidth` wide with `gap` columns between them, from
+ * column `x`, standing on row `bottom` and at most `height` rows tall, scaled to the largest
+ * value. A value of 0 still shows as one dim row, so every slot is visible; `colorOf` colours the
+ * others (null for an empty slot left out, such as a day still to come).
+ */
+export function bars(
+  id: string,
+  values: readonly number[],
+  layout: { x: number; bottom: number; height: number; barWidth: number; gap: number },
+  colorOf: (index: number) => string | null,
+): DisplayElement[] {
+  const max = Math.max(0, ...values);
+  const elements: DisplayElement[] = [];
+  values.forEach((value, i) => {
+    const color = colorOf(i);
+    if (color === null) return;
+    const x = layout.x + i * (layout.barWidth + layout.gap);
+    if (value <= 0 || max <= 0) {
+      elements.push(box("front", `${id}${i}`, COLORS.track, x, layout.bottom, layout.barWidth, 1));
+      return;
+    }
+    // Rounded up: the smallest activity still shows as a bar.
+    const height = Math.max(1, Math.ceil((layout.height * value) / max));
+    elements.push(box("front", `${id}${i}`, color, x, layout.bottom - height + 1, layout.barWidth, height));
+  });
+  return elements;
+}

@@ -4,14 +4,14 @@ import type { DisplayElement, TextElement } from "../shared/device.ts";
 import { dayNumber } from "../src/calendar.ts";
 import { demoSummary } from "../src/demo.ts";
 import { boot, type State } from "../src/machine.ts";
-import { frame, ROTATE_MS, screenAt, screensFor, statusLine, updatedLine } from "../src/screens/app.ts";
+import { frame, hasData, PAGE_MS, ROTATE_MS, screenAt, statusLine, updatedLine } from "../src/screens/app.ts";
 import { DEFAULT_GOALS } from "../src/summary.ts";
 
 const TODAY = dayNumber("2026-11-28")!;
 const NOW = Date.UTC(2026, 10, 28, 9, 42);
 const SUMMARY = demoSummary(TODAY);
 const TOKEN = "e".repeat(43);
-const context = { now: NOW, today: TODAY, offsetMinutes: 60, address: "stridebar.example.workers.dev", goals: DEFAULT_GOALS, race: null };
+const context = { now: NOW, today: TODAY, offsetMinutes: 60, address: "stridebar.example.workers.dev", goals: DEFAULT_GOALS };
 
 const stats = (changes: Partial<State> = {}): State => ({
   ...boot({ device_token: TOKEN, last_activity_id: null, last_summary: SUMMARY }, NOW),
@@ -65,29 +65,27 @@ test("offline, every view gives way to NO WI-FI", () => {
   }
 });
 
-const RACE = { name: "Paris Marathon", day: TODAY + 134 };
+test("the screens in order, and one without data gives way to the next", () => {
+  const order = [0, 1, 2, 3, 4, 5, 6, -1].map((i) => screenAt(i, SUMMARY));
+  assert.deepEqual(order, ["week", "weeks", "month", "year", "streak", "last", "week", "last"]);
 
-test("the race screen is there until the day of the race, and gone the day after", () => {
-  assert.deepEqual(screensFor(null, TODAY), ["week", "year", "last"]);
-  assert.deepEqual(screensFor(RACE, TODAY), ["week", "year", "last", "race"]);
-  assert.deepEqual(screensFor({ ...RACE, day: TODAY }, TODAY), ["week", "year", "last", "race"]);
-  assert.deepEqual(screensFor({ ...RACE, day: TODAY - 1 }, TODAY), ["week", "year", "last"]);
+  // A summary from before the charts: no 12 weeks, month or streak.
+  const old = { ...SUMMARY, weeks: undefined, month: undefined, streak: undefined };
+  assert.equal(hasData("weeks", old), false);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => screenAt(i, old)), ["week", "year", "year", "year", "last", "last"]);
 
-  const screens = screensFor(RACE, TODAY);
-  assert.deepEqual([0, 3, 4, -1, -5].map((i) => screenAt(i, screens)), ["week", "race", "week", "race", "race"]);
-
-  const shown = frame(stats({ index: 3 }), { ...context, race: RACE }).elements;
-  assert.equal((shown.find((el) => el.id === "big") as TextElement).text, "134");
-  // The race gone, index 3 is the week again.
-  const gone = frame(stats({ index: 3 }), { ...context, race: { ...RACE, day: TODAY - 1 } }).elements;
-  assert.equal(backText(gone, "b_title"), "THIS WEEK");
+  const titles = [0, 1, 2, 3, 4, 5].map((index) => backText(frame(stats({ index }), context).elements, "b_title"));
+  assert.deepEqual(titles, ["THIS WEEK", "12 WEEKS", "NOVEMBER", "THIS YEAR", "STREAK", "LAST RUN"]);
 });
 
 test("rotating: 8 s a screen, the last activity long enough for its three pages", () => {
   assert.equal(frame(stats(), context).msUntilRotate, Infinity);
   assert.equal(frame(stats({ rotate: true }), context).msUntilRotate, ROTATE_MS);
   assert.equal(frame(stats({ rotate: true, shownAt: NOW - 3000 }), context).msUntilRotate, 5000);
-  assert.equal(frame(stats({ rotate: true, index: 2 }), context).msUntilRotate, 9000);
+  // The last activity has five pages here (distance, pace, climbing, PRs, kudos): 15 s.
+  assert.equal(frame(stats({ rotate: true, index: 5 }), context).msUntilRotate, 5 * PAGE_MS);
+  // The year has three: 9 s.
+  assert.equal(frame(stats({ rotate: true, index: 3 }), context).msUntilRotate, 3 * PAGE_MS);
   assert.equal(frame(stats({ rotate: true, view: "confirm" }), context).msUntilRotate, Infinity);
 });
 

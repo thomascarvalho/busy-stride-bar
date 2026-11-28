@@ -1,11 +1,12 @@
-// The three stats screens, week, year and last activity, for both displays. Pure.
+// The stats screens, for both displays: the week, the last 12 weeks, the month, the year, the
+// streak and the last activity. Everything comes from the athlete's Strava activities. Pure.
 
 import type { DisplayElement, TextElement } from "@shared/device";
-import { dayNumber, yearProgress } from "../calendar.ts";
-import { formatElevation, formatKm, formatMoving, formatPace, formatSpeed, plural, relativeDay } from "../format.ts";
+import { dayNumber, weekday, yearProgress } from "../calendar.ts";
+import { formatElevation, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../format.ts";
 import type { Sport } from "../settings.ts";
 import { isRide, type Goals, type LastActivity, type Summary } from "../summary.ts";
-import { back, bigLeft, box, COLORS, context, FRONT, gauge, label, STATS_HELP, unitAfter } from "./common.ts";
+import { back, bars, bigLeft, box, COLORS, context, FRONT, firstFitting, gauge, label, STATS_HELP, text, unitAfter } from "./common.ts";
 
 /** What every stats screen is drawn from. */
 export interface StatsView {
@@ -13,7 +14,7 @@ export interface StatsView {
   goals: Goals;
   /** Today where the bar is, in days since 1970-01-01. */
   today: number;
-  /** The back's two lines of help; the controls by default. */
+  /** The back's lines of help; the controls by default. */
   help?: readonly string[];
   /** Which activities the summary counts: the word for them. Running by default. */
   sport?: Sport;
@@ -22,12 +23,28 @@ export interface StatsView {
 const WORDS: Record<Sport, [string, string]> = { run: ["run", "runs"], ride: ["ride", "rides"], all: ["outing", "outings"] };
 
 /**
- * How many activities, for the small line when there is no goal: "3 runs", "1 ride", "12 outings".
- * In lower case, narrower in `tiny`: "142 runs" fits next to "1235 km".
+ * How many activities: "3 runs", "1 ride", "12 outings". In lower case, narrower in `tiny`:
+ * "142 runs" fits next to "1235 km".
  */
 export function countLine(count: number, sport: Sport = "run"): string {
   const [one, many] = WORDS[sport];
   return `${count} ${count === 1 ? one : many}`;
+}
+
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "12 APR" for the front, "Sun 12 Apr" for the back. */
+function shortDate(day: number): string {
+  const date = new Date(day * 86_400_000);
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+}
+
+function longDate(day: number): string {
+  const date = new Date(day * 86_400_000);
+  const month = MONTH_NAMES[date.getUTCMonth()]!.slice(0, 3);
+  return `${DAY_NAMES[date.getUTCDay()]} ${date.getUTCDate()} ${month}`;
 }
 
 /** A big figure and its unit. */
@@ -43,10 +60,19 @@ function figureTexts({ value, unit }: Figure, color: string): TextElement[] {
 
 /**
  * A big figure with its unit, then the label and the context line wherever they still fit. With
- * several pages, the label and the line are chosen to fit on every one of them, so they stay the
- * same while the figure changes.
+ * several pages, the label and the line are chosen to fit on every one of them, so they stay put
+ * while the figure changes.
  */
-function figure(shown: Figure, color: string, name: string, lines: readonly string[], lineColor: string, pages: readonly Figure[] = [shown]): TextElement[] {
+function figure(
+  shown: Figure,
+  color: string,
+  name: string,
+  lines: readonly string[],
+  lineColor: string,
+  pages: readonly Figure[] = [shown],
+  /** False when the line is the page's own, and changes with it anyway. */
+  lineOnEveryPage = true,
+): TextElement[] {
   const all = pages.map((page) => figureTexts(page, color));
   const placed = figureTexts(shown, color);
 
@@ -54,22 +80,79 @@ function figure(shown: Figure, color: string, name: string, lines: readonly stri
   const named = labelFont === undefined ? [] : label(name, placed, [labelFont]);
   placed.push(...named);
 
-  const line = lines.find((value) => all.every((texts) => context([value], lineColor, [...texts, ...named]).length > 0));
+  const checked = lineOnEveryPage ? all : [figureTexts(shown, color)];
+  const line = lines.find((value) => checked.every((texts) => context([value], lineColor, [...texts, ...named]).length > 0));
   if (line !== undefined) placed.push(...context([line], lineColor, placed));
   return placed;
 }
 
-export function weekFrame({ summary, goals, help = STATS_HELP, sport }: StatsView): DisplayElement[] {
+/** Small marks on the bottom row, one per page, the current one lit. */
+function pageDots(count: number, current: number): DisplayElement[] {
+  if (count < 2) return [];
+  return Array.from({ length: count }, (_, i) => box("front", `dot${i}`, i === current ? COLORS.plain : COLORS.track, FRONT.left + i * 3, 15, 2, 1));
+}
+
+/** The week's seven days as columns on the right, Monday first: 3 columns wide, today in white. */
+const DAY_BARS = { barWidth: 3, gap: 1, top: 8 };
+const DAY_BARS_X = FRONT.right - (7 * (DAY_BARS.barWidth + DAY_BARS.gap) - DAY_BARS.gap) + 1;
+
+export function weekFrame({ summary, goals, today, help = STATS_HELP, sport }: StatsView): DisplayElement[] {
   const { km, count, elev_m, moving_s } = summary.week;
   const goal = goals.weeklyKm;
   const reached = goal > 0 && km >= goal;
-  const color = reached ? COLORS.good : COLORS.accent;
   const value = `${formatKm(km)} km${goal > 0 ? ` of ${goal} km` : ""}`;
+  const backPart = back("THIS WEEK", value, `${countLine(count, sport)}, ${formatMoving(moving_s)}, ${formatElevation(elev_m)} m`, help);
+  const goalGauge = goal > 0 ? gauge(km, goal, reached ? COLORS.good : COLORS.accent) : [];
 
+  // Without the days (a summary from before them), the figure with its label and line only.
+  if (summary.days === undefined) {
+    return [...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "WEEK", goal > 0 ? [`OF ${goal}`] : [countLine(count, sport)], reached ? COLORS.good : COLORS.dim), ...goalGauge, ...backPart];
+  }
+
+  const todayIndex = weekday(today);
+  // The gauge, when there is a goal, takes the bottom row.
+  const bottom = goal > 0 ? 13 : 15;
   return [
-    ...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "WEEK", goal > 0 ? [`OF ${goal}`] : [countLine(count, sport)], reached ? COLORS.good : COLORS.dim),
-    ...(goal > 0 ? gauge(km, goal, color) : []),
-    ...back("THIS WEEK", value, `${plural(count, "activity", "activities")}, ${formatMoving(moving_s)}, ${formatElevation(elev_m)} m`, help),
+    ...figureTexts({ value: formatKm(km), unit: "km" }, COLORS.plain),
+    text("front", "label", "WEEK", "tiny", COLORS.dim, FRONT.right, 4, "mid_right"),
+    // Days still to come have no km: they show as dim dots, like a day without an activity.
+    ...bars("day", summary.days, { x: DAY_BARS_X, bottom, height: bottom - DAY_BARS.top + 1, barWidth: DAY_BARS.barWidth, gap: DAY_BARS.gap }, (i) =>
+      i === todayIndex ? COLORS.plain : COLORS.accent,
+    ),
+    ...goalGauge,
+    ...backPart,
+  ];
+}
+
+/** The last 12 weeks across the whole front, the current one in white, under a line of text. */
+const WEEK_BARS = { x: 1, bottom: 15, height: 9, barWidth: 5, gap: 1 };
+
+/** The average of the complete weeks: the current one is still under way. */
+export function weeklyAverage(weeks: readonly number[]): number {
+  const complete = weeks.slice(0, -1);
+  return complete.length === 0 ? 0 : complete.reduce((a, b) => a + b, 0) / complete.length;
+}
+
+export function trendFrame({ summary, help = STATS_HELP }: StatsView): DisplayElement[] {
+  const weeks = summary.weeks ?? [];
+  const average = Math.round(weeklyAverage(weeks));
+  const best = Math.max(0, ...weeks);
+  const title = text("front", "label", "12 WEEKS", "tiny", COLORS.dim, FRONT.left, 0, "top_left");
+  return [
+    title,
+    // Without "km": with it the two lines run into each other. The back says it in full.
+    ...firstFitting([text("front", "context", `avg ${average}`, "tiny", COLORS.plain, FRONT.right, 0, "top_right")], [title]),
+    ...bars("wk", weeks, WEEK_BARS, (i) => (i === weeks.length - 1 ? COLORS.plain : COLORS.accent)),
+    ...back("12 WEEKS", `${average} km a week on average`, `Best ${formatKm(best)} km, this week ${formatKm(weeks[weeks.length - 1] ?? 0)} km`, help),
+  ];
+}
+
+export function monthFrame({ summary, today, help = STATS_HELP, sport }: StatsView): DisplayElement[] {
+  const month = summary.month ?? { km: 0, count: 0 };
+  const index = new Date(today * 86_400_000).getUTCMonth();
+  return [
+    ...figure({ value: formatKm(month.km), unit: "km" }, COLORS.plain, MONTHS[index]!, [countLine(month.count, sport)], COLORS.plain),
+    ...back(MONTH_NAMES[index]!.toUpperCase(), `${formatKm(month.km)} km`, countLine(month.count, sport), help),
   ];
 }
 
@@ -80,42 +163,100 @@ export function yearPace(km: number, goal: number, today: number): { expected: n
   return { expected, delta: Math.round(km - expected) };
 }
 
-export function yearFrame({ summary, goals, today, help = STATS_HELP, sport }: StatsView): DisplayElement[] {
+/** The pages the year cycles through: the distance, then the climbing and the longest activity when known. */
+export type YearPage = "total" | "climb" | "longest";
+
+export function yearPages(summary: Summary): YearPage[] {
+  const pages: YearPage[] = ["total"];
+  if ((summary.ytd.elev_m ?? 0) > 0) pages.push("climb");
+  if ((summary.ytd.longest_km ?? 0) > 0) pages.push("longest");
+  return pages;
+}
+
+export function yearFrame({ summary, goals, today, help = STATS_HELP, sport }: StatsView, pageIndex = 0): DisplayElement[] {
   const { km, count } = summary.ytd;
+  const elev = summary.ytd.elev_m ?? 0;
+  const longest = summary.ytd.longest_km ?? 0;
+  const longestDay = summary.ytd.longest_date ? dayNumber(summary.ytd.longest_date) : null;
   const goal = goals.yearlyKm;
-  if (goal <= 0) {
-    return [
-      ...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "YEAR", [countLine(count, sport)], COLORS.dim),
-      ...back("THIS YEAR", `${formatKm(km)} km`, plural(count, "activity", "activities"), help),
-    ];
+  const pages = yearPages(summary);
+  const page = pages[pageIndex % pages.length]!;
+
+  const figures = pages.map((each): Figure => {
+    // No "+" on the year's climbing: without it, "YEAR" stays in bold on every page.
+    if (each === "climb") return { value: String(Math.round(elev)), unit: "m" };
+    if (each === "longest") return { value: formatKm(longest), unit: "km" };
+    return { value: formatKm(km), unit: "km" };
+  });
+  const shown = figures[pages.indexOf(page)]!;
+
+  let lines: string[];
+  let lineColor: string = COLORS.dim;
+  let extra: DisplayElement[] = [];
+  let backValue = `${formatKm(km)} km${goal > 0 ? ` of ${goal} km` : ""}`;
+  let backDetail = countLine(count, sport);
+
+  if (goal > 0) {
+    const { expected, delta } = yearPace(km, goal, today);
+    const ahead = delta >= 0;
+    const marker = Math.min(FRONT.width - 1, Math.max(0, Math.floor((FRONT.width * expected) / goal)));
+    extra = [...gauge(km, goal, km >= goal ? COLORS.good : COLORS.accent), box("front", "marker", COLORS.marker, marker, 15, 1, 1)];
+    backDetail = `${countLine(count, sport)}, ${Math.abs(delta)} km ${ahead ? "ahead" : "behind"}`;
+    if (page === "total") {
+      const off = `${ahead ? "+" : "-"}${Math.abs(delta)}`;
+      lines = [`${off} KM`, off];
+      lineColor = ahead ? COLORS.good : COLORS.accent;
+    } else lines = [];
+  } else {
+    lines = page === "total" ? [countLine(count, sport)] : [];
+    // White, not grey like the unit next to it: "km 142 runs" would read as one word.
+    lineColor = COLORS.plain;
   }
 
-  const { expected, delta } = yearPace(km, goal, today);
-  const ahead = delta >= 0;
-  const off = `${ahead ? "+" : "-"}${Math.abs(delta)}`;
-  const marker = Math.min(FRONT.width - 1, Math.max(0, Math.floor((FRONT.width * expected) / goal)));
+  if (page === "climb") {
+    lines = ["climb"];
+    backValue = `${formatElevation(elev)} m climbed`;
+    backDetail = `In ${countLine(count, sport)}`;
+  } else if (page === "longest") {
+    lines = longestDay === null ? ["longest"] : [shortDate(longestDay), "longest"];
+    backValue = `${formatKm(longest)} km, the longest`;
+    backDetail = longestDay === null ? "This year" : `On ${longDate(longestDay)}`;
+  }
 
   return [
-    ...figure({ value: formatKm(km), unit: "km" }, COLORS.plain, "YEAR", [`${off} KM`, off], ahead ? COLORS.good : COLORS.accent),
-    ...gauge(km, goal, km >= goal ? COLORS.good : COLORS.accent),
-    box("front", "marker", COLORS.marker, marker, 15, 1, 1),
+    ...figure(shown, COLORS.plain, "YEAR", lines, lineColor, figures, false),
+    // The page marks share the bottom row with the gauge: only without a goal.
+    ...(goal > 0 ? extra : pageDots(pages.length, pages.indexOf(page))),
+    ...back("THIS YEAR", backValue, backDetail, help),
+  ];
+}
+
+export function streakFrame({ summary, help = STATS_HELP, sport = "run" }: StatsView): DisplayElement[] {
+  const { weeks, more } = summary.streak ?? { weeks: 0, more: false };
+  const value = `${weeks}${more ? "+" : ""}`;
+  const unit = weeks === 1 ? "week" : "weeks";
+  const one = WORDS[sport][0];
+  return [
+    ...figure({ value, unit }, weeks > 0 ? COLORS.good : COLORS.dim, "STREAK", weeks > 0 ? ["in a row"] : [], COLORS.dim),
     ...back(
-      "THIS YEAR",
-      `${formatKm(km)} km of ${goal} km`,
-      `${plural(count, "activity", "activities")}, ${Math.abs(delta)} km ${ahead ? "ahead" : "behind"}`,
+      "STREAK",
+      weeks > 0 ? `${value} ${unit} in a row` : "No streak yet",
+      weeks > 0 ? `With at least one ${one} every week` : `One ${one} this week starts one`,
       help,
     ),
   ];
 }
 
-/** The pages the last activity cycles through: distance, then pace or speed, then climbing. */
-export type LastPage = "distance" | "pace" | "climb";
+/** The pages the last activity cycles through: distance, pace or speed, climbing, then its records and kudos. */
+export type LastPage = "distance" | "pace" | "climb" | "records" | "kudos";
 
 export function lastPages(last: LastActivity | null): LastPage[] {
   if (last === null) return ["distance"];
   const pages: LastPage[] = ["distance"];
   if (pace(last) !== null) pages.push("pace");
   if (Math.round(last.elev_m) > 0) pages.push("climb");
+  if ((last.pr_count ?? 0) > 0) pages.push("records");
+  if ((last.kudos ?? 0) > 0) pages.push("kudos");
   return pages;
 }
 
@@ -142,16 +283,7 @@ function lastTitle(sport: string): string {
 function backDay(day: number, today: number): string {
   if (day >= today) return "today";
   if (day === today - 1) return "yesterday";
-  const date = new Date(day * 86_400_000);
-  const name = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.getUTCDay()];
-  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][date.getUTCMonth()];
-  return `${name} ${date.getUTCDate()} ${month}`;
-}
-
-/** Small marks on the bottom row, one per page, the current one lit. */
-function pageDots(count: number, current: number): DisplayElement[] {
-  if (count < 2) return [];
-  return Array.from({ length: count }, (_, i) => box("front", `dot${i}`, i === current ? COLORS.plain : COLORS.track, FRONT.left + i * 3, 15, 2, 1));
+  return longDate(day);
 }
 
 export function lastFrame({ summary, today, help = STATS_HELP }: StatsView, pageIndex: number): DisplayElement[] {
@@ -169,17 +301,23 @@ export function lastFrame({ summary, today, help = STATS_HELP }: StatsView, page
   const when = day === null ? [] : relativeDay(day, today);
   const speed = pace(last);
   const shortSpeed = pace(last, true);
+  const records = last.pr_count ?? 0;
 
   const figures = pages.map((each): Figure => {
     if (each === "pace" && shortSpeed !== null) return shortSpeed;
     if (each === "climb") return { value: formatElevation(last.elev_m), unit: "m" };
+    if (each === "records") return { value: String(records), unit: records === 1 ? "PR" : "PRs" };
+    if (each === "kudos") return { value: String(last.kudos ?? 0), unit: "kudos" };
     return { value: formatKm(last.km), unit: "km" };
   });
+  // Records in green: worth seeing from across the room.
+  const color = pages[current] === "records" ? COLORS.good : COLORS.plain;
 
-  const detail = [formatMoving(last.moving_s), `${formatElevation(last.elev_m)} m`, ...(day === null ? [] : [backDay(day, today)])].join(", ");
+  const social = [records > 0 ? `${records} ${records === 1 ? "PR" : "PRs"}` : "", (last.kudos ?? 0) > 0 ? `${last.kudos} kudos` : ""].filter((part) => part !== "");
+  const detail = [formatMoving(last.moving_s), `${formatElevation(last.elev_m)} m`, ...social, ...(day === null ? [] : [backDay(day, today)])].join(", ");
 
   return [
-    ...figure(figures[current]!, COLORS.plain, "LAST", when, COLORS.dim, figures),
+    ...figure(figures[current]!, color, "LAST", when, COLORS.dim, figures),
     ...pageDots(pages.length, current),
     ...back(lastTitle(last.sport), `${formatKm(last.km)} km${speed === null ? "" : ` at ${speed.value} ${speed.unit}`}`, detail, help),
   ];

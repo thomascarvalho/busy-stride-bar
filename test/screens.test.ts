@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { DisplayElement, TextElement } from "../shared/device.ts";
+import type { DisplayElement, RectangleElement, TextElement } from "../shared/device.ts";
 import { dateOf, dayNumber } from "../src/calendar.ts";
 import { measured } from "../src/fonts.ts";
 import { crowds, inside } from "../src/screens/common.ts";
 import { pairingFrame, pairingPage } from "../src/screens/pairing.ts";
 import { confirmFrame, displayName, helloFrame, unlinkingFrame, waitingFrame } from "../src/screens/messages.ts";
-import { raceFrame, raceText } from "../src/screens/race.ts";
-import { countLine, lastFrame, lastPages, weekFrame, yearFrame, yearPace, type StatsView } from "../src/screens/stats.ts";
+import { countLine, lastFrame, lastPages, monthFrame, streakFrame, trendFrame, weekFrame, weeklyAverage, yearFrame, yearPages, yearPace, type StatsView } from "../src/screens/stats.ts";
+import { demoRide, demoSummary } from "../src/demo.ts";
 import { DEFAULT_GOALS, type LastActivity, type Summary } from "../src/summary.ts";
 
 const TODAY = dayNumber("2026-11-28")!;
@@ -75,8 +75,10 @@ test("every stats screen fits the front, whatever the figures", () => {
   }
 });
 
+const GOAL_30_1500 = { weeklyKm: 30, yearlyKm: 1500 };
+
 test("the week's gauge fills towards the goal and turns green once it is reached", () => {
-  const goals = DEFAULT_GOALS;
+  const goals = { weeklyKm: 30, yearlyKm: 1500 };
   const half = weekFrame({ summary: summary(15, 0, null), goals, today: TODAY });
   assert.equal((byId(half, "gauge") as { width: number }).width, 36);
   assert.equal((byId(half, "gauge") as { fill_colors: string[] }).fill_colors[0], "#FF9F1AFF");
@@ -97,16 +99,16 @@ test("the year's marker shows where the goal's pace is today, and the line says 
   assert.equal(pace.delta, -126);
   assert.equal(yearPace(0, 1500, dayNumber("2026-01-01")!).delta, 0);
 
-  const behind = yearFrame({ summary: summary(0, 1234.5, null), goals: DEFAULT_GOALS, today: TODAY });
+  const behind = yearFrame({ summary: summary(0, 1234.5, null), goals: GOAL_30_1500, today: TODAY });
   assert.equal((byId(behind, "marker") as { x: number }).x, 65);
   assert.equal((byId(behind, "context") as TextElement).text, "-126 KM");
   assert.equal((byId(behind, "context") as TextElement).color, "#FF9F1AFF");
 
-  const ahead = yearFrame({ summary: summary(0, 1400, null), goals: DEFAULT_GOALS, today: TODAY });
+  const ahead = yearFrame({ summary: summary(0, 1400, null), goals: GOAL_30_1500, today: TODAY });
   assert.equal((byId(ahead, "context") as TextElement).text, "+40 KM");
   assert.equal((byId(ahead, "context") as TextElement).color, "#40FF70FF");
 
-  const firstDay = yearFrame({ summary: summary(0, 0, null), goals: DEFAULT_GOALS, today: dayNumber("2026-01-01")! });
+  const firstDay = yearFrame({ summary: summary(0, 0, null), goals: GOAL_30_1500, today: dayNumber("2026-01-01")! });
   assert.equal((byId(firstDay, "marker") as { x: number }).x, 0);
 });
 
@@ -172,22 +174,6 @@ test("hello, loading and retrying fit the front", () => {
   assert.equal(frontTexts(waitingFrame("loading", 2, 15_000))[0]!.text, "RETRYING");
 });
 
-test("the race screen fits, whatever the name and the days left", () => {
-  for (const name of ["", "Paris Marathon", "UTMB", "Marathon de Paris - Schneider Electric", "Ironman 70.3 Nice", "10K", "Séries à Fontainebleau"]) {
-    for (const left of [0, 1, 9, 42, 134, 999, 1500]) {
-      assertLayout(raceFrame({ name, day: TODAY + left }, TODAY, ["help"]), `race "${name}" in ${left} days`);
-    }
-  }
-  const texts = (name: string, left: number) => frontTexts(raceFrame({ name, day: TODAY + left }, TODAY, [])).map((el) => el.text);
-  assert.deepEqual(texts("UTMB", 112), ["112", "days", "RACE", "UTMB"]);
-  assert.deepEqual(texts("", 1), ["1", "day", "RACE", "TO GO"]);
-  assert.deepEqual(texts("Paris Marathon", 0), ["RACE DAY"]);
-  const long = frontTexts(raceFrame({ name: "Marathon de Paris", day: TODAY + 134 }, TODAY, [])).find((el) => el.id === "context")!;
-  assert.equal(long.text, "MARATHON DE PARIS");
-  assert.ok(long.scroll_rate! > 0);
-  assert.equal(raceText("Séries à Fontainebleau!"), "SERIES A FONTAINEBLEAU");
-});
-
 test("the confirmation fits", () => {
   for (const failed of [false, true]) assertLayout(confirmFrame(failed), `confirm ${failed}`);
   assertLayout(unlinkingFrame(), "unlinking");
@@ -229,6 +215,115 @@ test("without a goal, the week and the year show how many activities, when it fi
         assertLayout(weekFrame({ summary: { ...summary(km, 0, null), week: { km, count, elev_m: 0, moving_s: 0 } }, goals: none, today: TODAY, sport }), `week ${km} ${count} ${sport}`);
         assertLayout(yearFrame({ summary: { ...summary(0, km, null), ytd: { km, count } }, goals: none, today: TODAY, sport }), `year ${km} ${count} ${sport}`);
       }
+    }
+  }
+});
+
+
+const backText = (elements: DisplayElement[], id: string) => (elements.find((el) => el.display === "back" && el.id === id) as TextElement | undefined)?.text;
+const rects = (elements: DisplayElement[], prefix: string) =>
+  front(elements).filter((el): el is RectangleElement => el.type === "rectangle" && el.id.startsWith(prefix));
+
+test("the week's days as bars: Monday first, today in white, a dim dot for a day without", () => {
+  // Saturday November 28th: index 5.
+  const s = { ...summary(23.4, 0, null), days: [8, 0, 5.2, 0, 10.2, 0, 0] };
+  const elements = weekFrame({ summary: s, goals: DEFAULT_GOALS, today: TODAY });
+  assertLayout(elements, "week bars");
+  const days = rects(elements, "day");
+  assert.equal(days.length, 7);
+  // Every bar right of the figure and its unit, on the bottom row.
+  assert.ok(days.every((d) => d.x >= 44 && d.x + d.width - 1 <= 71 && d.y + d.height - 1 === 15));
+  assert.equal(days[4]!.height, 8, "the biggest day is full height");
+  assert.equal(days[1]!.height, 1);
+  assert.equal(days[1]!.fill_colors[0], "#FFFFFF28");
+  assert.equal(days[5]!.fill_colors[0], "#FFFFFF28", "today without a run yet is a dot");
+  const withToday = weekFrame({ summary: { ...s, days: [8, 0, 5.2, 0, 10.2, 3, 0] }, goals: DEFAULT_GOALS, today: TODAY });
+  assert.equal(rects(withToday, "day")[5]!.fill_colors[0], "#FFFFFFFF");
+  assert.equal(rects(withToday, "day")[4]!.fill_colors[0], "#FF9F1AFF");
+
+  // With a goal, the bars stand on row 13 and the gauge takes row 15.
+  const goal = weekFrame({ summary: s, goals: { weeklyKm: 30, yearlyKm: 0 }, today: TODAY });
+  assert.ok(rects(goal, "day").every((d) => d.y + d.height - 1 === 13));
+  assert.equal((byId(goal, "gauge") as RectangleElement).y, 15);
+});
+
+test("the 12 weeks: the average of the complete ones, the current one in white", () => {
+  const weeks = [28.1, 31.4, 0, 22.5, 35.2, 30.8, 41, 26.3, 33.9, 38.6, 29.4, 12];
+  assert.equal(Math.round(weeklyAverage(weeks)), 29);
+  const elements = trendFrame({ summary: { ...summary(12, 0, null), weeks }, goals: DEFAULT_GOALS, today: TODAY });
+  assertLayout(elements, "trend");
+  const columns = rects(elements, "wk");
+  assert.equal(columns.length, 12);
+  assert.equal(columns[11]!.fill_colors[0], "#FFFFFFFF");
+  assert.equal(columns[6]!.height, 9, "the best week is full height");
+  assert.ok(columns.every((c) => c.x >= 0 && c.x + c.width - 1 <= 71));
+  assert.deepEqual(frontTexts(elements).map((el) => el.text), ["12 WEEKS", "avg 29"]);
+});
+
+test("the month, named after itself", () => {
+  const elements = monthFrame({ summary: { ...summary(0, 0, null), month: { km: 84.6, count: 11 } }, goals: DEFAULT_GOALS, today: TODAY });
+  assertLayout(elements, "month");
+  assert.deepEqual(frontTexts(elements).map((el) => el.text), ["84.6", "km", "NOV", "11 runs"]);
+});
+
+test("the year cycles through its total, its climbing and its longest activity", () => {
+  const s = { ...summary(0, 1234.5, null), ytd: { km: 1234.5, count: 142, elev_m: 8450, longest_km: 42.2, longest_date: "2026-04-12" } };
+  assert.deepEqual(yearPages(s), ["total", "climb", "longest"]);
+  assert.deepEqual(yearPages(summary(0, 10, null)), ["total"]);
+  const page = (i: number, goals = DEFAULT_GOALS) => frontTexts(yearFrame({ summary: s, goals, today: TODAY }, i)).map((el) => el.text);
+  assert.deepEqual(page(0), ["1235", "km", "YEAR", "142 runs"]);
+  assert.deepEqual(page(1), ["8450", "m", "YEAR", "climb"]);
+  assert.deepEqual(page(2), ["42.2", "km", "YEAR", "12 APR"]);
+  // With a goal: the pace on the first page, the gauge on every page and no page marks.
+  assert.equal(page(0, { weeklyKm: 0, yearlyKm: 1500 })[3], "-126 KM");
+  const withGoal = yearFrame({ summary: s, goals: { weeklyKm: 0, yearlyKm: 1500 }, today: TODAY }, 1);
+  assert.ok(byId(withGoal, "gauge") !== undefined && byId(withGoal, "dot0") === undefined);
+  for (const i of [0, 1, 2]) {
+    assertLayout(yearFrame({ summary: s, goals: DEFAULT_GOALS, today: TODAY }, i), `year page ${i}`);
+    assertLayout(yearFrame({ summary: s, goals: { weeklyKm: 0, yearlyKm: 1500 }, today: TODAY }, i), `year page ${i} with a goal`);
+  }
+  // The label stays the same on every page, in bold.
+  assert.equal((byId(yearFrame({ summary: s, goals: DEFAULT_GOALS, today: TODAY }, 1), "label") as TextElement).font, "bold");
+  const labels = [0, 1, 2].map((i) => JSON.stringify(byId(yearFrame({ summary: s, goals: DEFAULT_GOALS, today: TODAY }, i), "label")));
+  assert.equal(new Set(labels).size, 1);
+});
+
+test("the streak", () => {
+  const streak = (weeks: number, more = false, sport?: "run" | "ride" | "all") =>
+    streakFrame({ summary: { ...summary(0, 0, null), streak: { weeks, more } }, goals: DEFAULT_GOALS, today: TODAY, sport });
+  for (const [weeks, more] of [[0, false], [1, false], [8, false], [48, true], [123, true]] as const) assertLayout(streak(weeks, more), `streak ${weeks}`);
+  assert.deepEqual(frontTexts(streak(8)).map((el) => el.text), ["8", "weeks", "STREAK", "in a row"]);
+  assert.deepEqual(frontTexts(streak(1)).slice(0, 2).map((el) => el.text), ["1", "week"]);
+  assert.equal(frontTexts(streak(48, true))[0]!.text, "48+");
+  assert.equal(frontTexts(streak(0))[0]!.color, "#FFFFFF80");
+  assert.equal(backText(streak(0, false, "ride"), "b_detail"), "One ride this week starts one");
+});
+
+test("the last activity shows its PRs in green and its kudos", () => {
+  const last = { ...run, pr_count: 2, achievements: 5, kudos: 14 };
+  assert.deepEqual(lastPages(last), ["distance", "pace", "climb", "records", "kudos"]);
+  const view: StatsView = { summary: summary(0, 0, last), goals: DEFAULT_GOALS, today: TODAY };
+  const records = frontTexts(lastFrame(view, 3));
+  assert.deepEqual(records.slice(0, 2).map((el) => el.text), ["2", "PRs"]);
+  assert.equal(records[0]!.color, "#40FF70FF");
+  assert.deepEqual(frontTexts(lastFrame(view, 4)).slice(0, 2).map((el) => el.text), ["14", "kudos"]);
+  assert.equal(frontTexts(lastFrame({ ...view, summary: summary(0, 0, { ...last, pr_count: 1 }) }, 3))[1]!.text, "PR");
+  for (let i = 0; i < 5; i++) assertLayout(lastFrame(view, i), `last page ${i}`);
+  assert.match(backText(lastFrame(view, 0), "b_detail")!, /2 PRs, 14 kudos/);
+});
+
+test("every screen of both demo athletes fits, on every day of the week", () => {
+  for (let day = TODAY; day < TODAY + 7; day++) {
+    for (const s of [demoSummary(day), demoRide(day)]) {
+      const view: StatsView = { summary: s, goals: DEFAULT_GOALS, today: day, sport: s.last?.sport === "Ride" ? "ride" : "run" };
+      assertLayout(weekFrame(view), `demo week ${day}`);
+      assertLayout(trendFrame(view), "demo trend");
+      assertLayout(monthFrame(view), "demo month");
+      assertLayout(streakFrame(view), "demo streak");
+      yearPages(s).forEach((_, i) => assertLayout(yearFrame(view, i), `demo year ${i}`));
+      lastPages(s.last).forEach((_, i) => assertLayout(lastFrame(view, i), `demo last ${i}`));
+      // The demo's week agrees with its days.
+      assert.equal(Math.round((s.days ?? []).reduce((a, b) => a + b, 0) * 10) / 10, s.week.km);
     }
   }
 });

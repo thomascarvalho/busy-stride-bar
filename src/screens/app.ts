@@ -3,14 +3,13 @@
 import type { DisplayElement } from "@shared/device";
 import { STATS, type State, type StatsScreen } from "../machine.ts";
 import type { Sport } from "../settings.ts";
-import type { Goals } from "../summary.ts";
+import type { Goals, Summary } from "../summary.ts";
 import { box, COLORS, FRONT } from "./common.ts";
 import { confirmFrame, helloFrame, offlineFrame, unlinkingFrame, waitingFrame } from "./messages.ts";
-import { raceFrame, raceShown, type Race } from "./race.ts";
 import { pairingFrame, pairingPage } from "./pairing.ts";
-import { lastFrame, lastPages, weekFrame, yearFrame } from "./stats.ts";
+import { lastFrame, lastPages, monthFrame, streakFrame, trendFrame, weekFrame, yearFrame, yearPages } from "./stats.ts";
 
-/** The last activity cycles through its pages at this pace. */
+/** The year and the last activity cycle through their pages at this pace. */
 export const PAGE_MS = 3000;
 
 export interface Shown {
@@ -21,7 +20,7 @@ export interface Shown {
   msUntilRotate: number;
 }
 
-/** Each screen stays this long while rotating; the last activity, long enough for all its pages. */
+/** Each screen stays this long while rotating; one with pages, long enough for all of them. */
 export const ROTATE_MS = 8000;
 
 export interface Context {
@@ -33,19 +32,29 @@ export interface Context {
   /** What the pairing screen tells people to open. */
   address: string;
   goals: Goals;
-  race: Race | null;
   /** The sport of the settings: what the activities are called. */
   sport?: Sport;
 }
 
-/** The stats screens there are today: the race one only until the race is over. */
-export function screensFor(race: Race | null, today: number): StatsScreen[] {
-  return STATS.filter((screen) => screen !== "race" || raceShown(race, today));
+/** Whether the summary has the data a screen needs: one from before the 12 weeks, the month or the streak lacks them. */
+export function hasData(screen: StatsScreen, summary: Summary): boolean {
+  if (screen === "weeks") return summary.weeks !== undefined;
+  if (screen === "month") return summary.month !== undefined;
+  if (screen === "streak") return summary.streak !== undefined;
+  return true;
 }
 
-/** Which of them `index` points at: the index runs without bound, in both directions. */
-export function screenAt(index: number, screens: readonly StatsScreen[]): StatsScreen {
-  return screens[((index % screens.length) + screens.length) % screens.length]!;
+/**
+ * The screen `index` points at: the index runs without bound, in both directions, over every
+ * screen; one without data gives way to the next that has some.
+ */
+export function screenAt(index: number, summary: Summary): StatsScreen {
+  const start = ((index % STATS.length) + STATS.length) % STATS.length;
+  for (let i = 0; i < STATS.length; i++) {
+    const screen = STATS[(start + i) % STATS.length]!;
+    if (hasData(screen, summary)) return screen;
+  }
+  return "week";
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -81,7 +90,7 @@ function indicator(state: State): DisplayElement[] {
 
 const still = (elements: DisplayElement[]): Shown => ({ elements, msUntilChange: Infinity, msUntilRotate: Infinity });
 
-export function frame(state: State, { now, today, offsetMinutes, address, goals, race, sport }: Context): Shown {
+export function frame(state: State, { now, today, offsetMinutes, address, goals, sport }: Context): Shown {
   if (state.offline) return still(offlineFrame());
   if (state.view === "confirm") return still(confirmFrame(state.unlinkFailed));
   if (state.view === "unlinking") return still(unlinkingFrame());
@@ -99,22 +108,23 @@ export function frame(state: State, { now, today, offsetMinutes, address, goals,
   const status = statusLine(state, now, offsetMinutes);
   const help = ["Wheel: next   OK: refresh   Back: quit", `Button: auto ${state.rotate ? "(on)" : "(off)"}   Hold OK: unlink`, status];
   const view = { summary: state.summary, goals, today, help, sport };
-  const screen = screenAt(state.index, screensFor(race, today));
+  const screen = screenAt(state.index, state.summary);
   const ms = now - state.shownAt;
   const rotateIn = (stay: number) => (state.rotate ? Math.max(0, stay - ms) : Infinity);
-
-  if (screen === "week") return { elements: [...weekFrame(view), ...indicator(state)], msUntilChange: Infinity, msUntilRotate: rotateIn(ROTATE_MS) };
-  if (screen === "year") return { elements: [...yearFrame(view), ...indicator(state)], msUntilChange: Infinity, msUntilRotate: rotateIn(ROTATE_MS) };
-  if (screen === "race" && race !== null) {
-    return { elements: [...raceFrame(race, today, help), ...indicator(state)], msUntilChange: Infinity, msUntilRotate: rotateIn(ROTATE_MS) };
-  }
-
-  const pages = lastPages(state.summary.last).length;
-  return {
-    elements: [...lastFrame(view, Math.floor(ms / PAGE_MS)), ...indicator(state)],
+  const still_ = (elements: DisplayElement[]): Shown => ({ elements: [...elements, ...indicator(state)], msUntilChange: Infinity, msUntilRotate: rotateIn(ROTATE_MS) });
+  /** A screen with pages: the next one every 3 s, and while rotating, time for all of them. */
+  const paged = (pages: number, draw: (page: number) => DisplayElement[]): Shown => ({
+    elements: [...draw(Math.floor(ms / PAGE_MS)), ...indicator(state)],
     msUntilChange: pages < 2 ? Infinity : PAGE_MS - (ms % PAGE_MS),
     msUntilRotate: rotateIn(Math.max(ROTATE_MS, pages * PAGE_MS)),
-  };
+  });
+
+  if (screen === "week") return still_(weekFrame(view));
+  if (screen === "weeks") return still_(trendFrame(view));
+  if (screen === "month") return still_(monthFrame(view));
+  if (screen === "streak") return still_(streakFrame(view));
+  if (screen === "year") return paged(yearPages(state.summary).length, (page) => yearFrame(view, page));
+  return paged(lastPages(state.summary.last).length, (page) => lastFrame(view, page));
 }
 
 /** Waiting, and after a failure the seconds before the next try, counted down. */
