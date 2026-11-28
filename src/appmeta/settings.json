@@ -16,16 +16,16 @@
     "weekly_goal_km": {
       "type": "integer",
       "label": "Weekly goal (km)",
-      "description": "The week's gauge fills towards it. 0 for no goal.",
-      "default": 30,
+      "description": "The week's gauge fills towards it. 0, the default, for no goal.",
+      "default": 0,
       "min": 0,
       "max": 2000
     },
     "yearly_goal_km": {
       "type": "integer",
       "label": "Yearly goal (km)",
-      "description": "The year's gauge fills towards it, with a mark where you should be today. 0 for no goal.",
-      "default": 1500,
+      "description": "The year's gauge fills towards it, with a mark where you should be today. 0, the default, for no goal.",
+      "default": 0,
       "min": 0,
       "max": 50000
     },

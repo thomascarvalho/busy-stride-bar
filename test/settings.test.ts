@@ -47,7 +47,8 @@ test("stored settings are read field by field, with the defaults for anything el
     autoRotate: true,
   });
   assert.equal(readSettings({ sport: "swim" }).sport, "run");
-  assert.equal(readSettings({ weekly_goal_km: 12.5 }).weeklyGoalKm, 30);
+  assert.equal(readSettings({ weekly_goal_km: 12.5 }).weeklyGoalKm, 0);
+  assert.equal(readSettings({ weekly_goal_km: 40 }).weeklyGoalKm, 40);
   assert.equal(readSettings({ weekly_goal_km: -4 }).weeklyGoalKm, 0);
   for (const date of ["", "11/04/2027", "2027-02-30", "2027-4-11"]) assert.equal(readSettings({ race_date: date }).raceDay, null, date);
 });

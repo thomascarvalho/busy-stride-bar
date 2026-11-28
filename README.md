@@ -26,8 +26,8 @@ Turn the wheel to go from one to the next.
 
 | Screen | Front |
 | --- | --- |
-| Week | the week's kilometres, `WEEK`, `OF 30` and a gauge towards the weekly goal, green once it is reached |
-| Year | the year's kilometres, `YEAR`, how far ahead (green) or behind (orange) the goal's pace you are, and a gauge with a white mark where you should be today |
+| Week | the week's kilometres and `WEEK`; with a weekly goal, `OF 30` and a gauge towards it, green once it is reached |
+| Year | the year's kilometres and `YEAR`; with a yearly goal, how far ahead (green) or behind (orange) its pace you are, and a gauge with a white mark where you should be today |
 | Last activity | three pages of 3 seconds: distance, pace (`5:06 /km`) or speed (`28 km/h`), climbing (`+85 m`); and when it was (`TODAY`, `FRI`, `21 NOV`) |
 | Race | the days left to your race (`134 days`), `RACE` and its name, scrolling if it is long; `RACE DAY` on the day. Only with a race date in the settings, and gone the day after |
 
@@ -56,8 +56,10 @@ Changed on the bar (Apps, Stride Bar, Setup) or in its web interface. The app re
 | Setting | Values | Default | |
 | --- | --- | --- | --- |
 | Sport | Running, Cycling, Both | Running | the activities the stats count |
-| Weekly goal (km) | 0 to 2000 | 30 | 0 for no goal and no gauge |
-| Yearly goal (km) | 0 to 50000 | 1500 | 0 for no goal and no gauge |
+| Weekly goal (km) | 0 to 2000 | 0 | 0 for no goal and no gauge |
+| Yearly goal (km) | 0 to 50000 | 0 | 0 for no goal and no gauge |
+
+Strava's own goals are not available to other apps (its API has no route for them): set the same values here.
 | Race name | text | empty | shown under the countdown |
 | Race date | YYYY-MM-DD | empty | the race screen shows only with a valid date |
 | Sound | on/off | on | a chime when a new activity comes in |

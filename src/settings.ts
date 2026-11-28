@@ -25,8 +25,9 @@ export interface Settings {
 /** Mirrors the "default" of every field in appmeta/settings.json. */
 export const DEFAULTS: Settings = {
   sport: "run",
-  weeklyGoalKm: 30,
-  yearlyGoalKm: 1500,
+  // No goal until the person sets one: a made-up goal means nothing to someone who runs 80 km a week.
+  weeklyGoalKm: 0,
+  yearlyGoalKm: 0,
   raceName: "",
   raceDay: null,
   sound: true,
