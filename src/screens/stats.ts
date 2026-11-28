@@ -6,7 +6,7 @@ import { dayNumber, weekday, yearProgress } from "../calendar.ts";
 import { formatElevation, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../format.ts";
 import type { Sport } from "../settings.ts";
 import { isRide, type Goals, type LastActivity, type Summary } from "../summary.ts";
-import { back, bars, bigLeft, box, COLORS, context, FRONT, firstFitting, gauge, label, span, STATS_HELP, text, unitAfter } from "./common.ts";
+import { back, bars, bigLeft, box, COLORS, context, FRONT, gauge, label, span, STATS_HELP, text, unitAfter } from "./common.ts";
 
 /** What every stats screen is drawn from. */
 export interface StatsView {
@@ -124,8 +124,9 @@ export function weekFrame({ summary, goals, today, help = STATS_HELP, sport }: S
   ];
 }
 
-/** The last 12 weeks across the whole front, the current one in white, under a line of text. */
-const WEEK_BARS = { x: 1, bottom: 15, height: 9, barWidth: 5, gap: 1 };
+/** The last 12 weeks as columns on the right, the whole height of the front, the current one in white. */
+const WEEK_BARS = { barWidth: 2, gap: 1, top: 2, bottom: 15 };
+const WEEK_BARS_X = FRONT.right - (12 * (WEEK_BARS.barWidth + WEEK_BARS.gap) - WEEK_BARS.gap) + 1;
 
 /** The average of the complete weeks: the current one is still under way. */
 export function weeklyAverage(weeks: readonly number[]): number {
@@ -133,16 +134,33 @@ export function weeklyAverage(weeks: readonly number[]): number {
   return complete.length === 0 ? 0 : complete.reduce((a, b) => a + b, 0) / complete.length;
 }
 
+/**
+ * The average in big digits on the left, "avg" above its unit, and the 12 weeks as columns on
+ * the right, over a dim line at the average's height: the weeks above it stand out.
+ */
 export function trendFrame({ summary, help = STATS_HELP }: StatsView): DisplayElement[] {
   const weeks = summary.weeks ?? [];
-  const average = Math.round(weeklyAverage(weeks));
+  const mean = weeklyAverage(weeks);
+  const average = Math.round(mean);
   const best = Math.max(0, ...weeks);
-  const title = text("front", "label", "12 WEEKS", "tiny", COLORS.dim, FRONT.left, 0, "top_left");
+  const height = WEEK_BARS.bottom - WEEK_BARS.top + 1;
+
+  const big = bigLeft("big", String(average), COLORS.plain);
+  const unitX = span(big).to + 3;
+  const line =
+    best > 0 && mean > 0
+      ? [box("front", "avgline", COLORS.average, WEEK_BARS_X, WEEK_BARS.bottom - Math.max(1, Math.ceil((height * mean) / best)) + 1, FRONT.right - WEEK_BARS_X + 1, 1)]
+      : [];
+
   return [
-    title,
-    // Without "km": with it the two lines run into each other. The back says it in full.
-    ...firstFitting([text("front", "context", `avg ${average}`, "tiny", COLORS.plain, FRONT.right, 0, "top_right")], [title]),
-    ...bars("wk", weeks, WEEK_BARS, (i) => (i === weeks.length - 1 ? COLORS.plain : COLORS.accent)),
+    big,
+    text("front", "label", "avg", "tiny", COLORS.dim, unitX, 1, "top_left"),
+    text("front", "unit", "km", "tiny", COLORS.dim, unitX, 7, "top_left"),
+    // The line first: the columns are drawn over it.
+    ...line,
+    ...bars("wk", weeks, { x: WEEK_BARS_X, bottom: WEEK_BARS.bottom, height, barWidth: WEEK_BARS.barWidth, gap: WEEK_BARS.gap }, (i) =>
+      i === weeks.length - 1 ? COLORS.plain : COLORS.accent,
+    ),
     ...back("12 WEEKS", `${average} km a week on average`, `Best ${formatKm(best)} km, this week ${formatKm(weeks[weeks.length - 1] ?? 0)} km`, help),
   ];
 }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { DisplayElement, RectangleElement, TextElement } from "../shared/device.ts";
 import { dateOf, dayNumber } from "../src/calendar.ts";
 import { measured } from "../src/fonts.ts";
-import { crowds, inside } from "../src/screens/common.ts";
+import { crowds, extent, inside } from "../src/screens/common.ts";
 import { pairingFrame, pairingPage } from "../src/screens/pairing.ts";
 import { confirmFrame, displayName, helloFrame, unlinkingFrame, waitingFrame } from "../src/screens/messages.ts";
 import { countLine, lastFrame, lastPages, monthFrame, streakFrame, trendFrame, weekFrame, weeklyAverage, yearFrame, yearPages, yearPace, type StatsView } from "../src/screens/stats.ts";
@@ -255,9 +255,19 @@ test("the 12 weeks: the average of the complete ones, the current one in white",
   const columns = rects(elements, "wk");
   assert.equal(columns.length, 12);
   assert.equal(columns[11]!.fill_colors[0], "#FFFFFFFF");
-  assert.equal(columns[6]!.height, 9, "the best week is full height");
-  assert.ok(columns.every((c) => c.x >= 0 && c.x + c.width - 1 <= 71));
-  assert.deepEqual(frontTexts(elements).map((el) => el.text), ["12 WEEKS", "avg 29"]);
+  assert.equal(columns[6]!.height, 14, "the best week is the whole height");
+  assert.ok(columns.every((c) => c.x >= 37 && c.x + c.width - 1 <= 71 && c.y + c.height - 1 === 15));
+  assert.deepEqual(frontTexts(elements).map((el) => el.text), ["29", "avg", "km"]);
+  // The average's line, behind the columns: drawn before them, at 29/41 of the height.
+  const line = byId(elements, "avgline") as RectangleElement;
+  assert.equal(line.y, 15 - Math.ceil((14 * weeklyAverage(weeks)) / 41) + 1);
+  assert.ok(elements.indexOf(line) < elements.indexOf(columns[0]!));
+  // Big averages (rides) still leave the columns room.
+  for (const avg of [0, 9, 113, 999]) {
+    const frame = trendFrame({ summary: { ...summary(0, 0, null), weeks: new Array(12).fill(avg) }, goals: DEFAULT_GOALS, today: TODAY });
+    assertLayout(frame, `trend ${avg}`);
+    assert.ok(frontTexts(frame).every((el) => extent(el).right + 1 < 37), `trend ${avg}: a text touches the columns`);
+  }
 });
 
 test("the month, named after itself", () => {

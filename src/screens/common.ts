@@ -17,6 +17,8 @@ export const COLORS = {
   /** Where the year's gauge should be by today. */
   marker: "#FFFFFFFF",
   track: "#FFFFFF28",
+  /** The average's line behind the 12 weeks: seen between and above the columns. */
+  average: "#FFFFFF70",
 } as const;
 
 export const BACK_BRIGHT = "#FFFFFFFF";
