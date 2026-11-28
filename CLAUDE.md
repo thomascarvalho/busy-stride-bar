@@ -2,7 +2,7 @@
 
 A BUSY Bar app (`com.thomascarvalho.stridebar`) that shows a runner's or a rider's Strava stats: kilometres this week and this year, the last activity, a countdown to a race. It runs on the bar in the firmware's JerryScript runtime: not Node, not a browser.
 
-All the Strava work (OAuth, tokens, API calls, sums) happens in the backend (private repo `stridebar-backend`), on Cloudflare Workers at its workers.dev address for now. The bar only talks to that backend and gets a JSON summary of a few hundred bytes. **There is no secret in this repository, and it is public.** The only credential is the device token the backend hands out at pairing, kept in `localStorage`.
+All the Strava work (OAuth, tokens, API calls, sums) happens in the backend (private repo `stridebar-backend`), on Cloudflare Workers at https://stridebar.carvalho-thomas.workers.dev. The bar only talks to that backend and gets a JSON summary of a few hundred bytes. **There is no secret in this repository, and it is public.** The only credential is the device token the backend hands out at pairing, kept in `localStorage`.
 
 ## Commands
 
@@ -19,13 +19,13 @@ pnpm sounds         # regenerates src/sounds/activity.snd
 pnpm screens        # redraws docs/screens.svg from screenshots/
 ```
 
-`screenshots/` holds native captures (`GET /api/screen`, 72×16 and 160×80) taken in demo mode, used by the README and the BUSY Apps Catalog. Take them again once the app points at the real backend: the pairing screen shows the address.
+`screenshots/` holds native captures (`GET /api/screen`, 72×16 and 160×80), used by the README and the BUSY Apps Catalog: the stats in demo mode (no one's real data), the pairing address from the real backend.
 
 Run `pnpm test`, `pnpm typecheck` and `pnpm build` before every commit. Commits follow Conventional Commits.
 
 ## Architecture
 
-- `src/config.ts`: `BASE_URL`, the backend's address, in one place. `"demo"` runs the app on a simulated backend (`demoBackend()` in `src/demo.ts`, a fake `fetch` that keeps the API contract: code K7F29Q, linked after 10 s, a fixed summary), to check every screen on the bar without the backend.
+- `src/config.ts`: `BASE_URL`, the backend's address, in one place (the production Worker in every commit). `"demo"` runs the app on a simulated backend (`demoBackend()` in `src/demo.ts`, a fake `fetch` that keeps the API contract: code K7F29Q, linked after 10 s, a fixed summary), to check every screen on the bar without the backend.
 - `src/machine.ts`: the state machine, pure. Views `pairing`, `hello`, `loading`, `stats`, `confirm` and `unlinking` (OK held, then the big button: `DELETE /bar/device`), plus `offline` over any of them; events `tick`, `reply`, `wifi`, `wheel`, `refresh` (OK), `unlink` (OK held), `start` (big button: auto rotate on or off, or confirm), `rotate`. The stats index runs without bound and is taken modulo the screens there are (`screensFor()` in `screens/app.ts`: the race screen only until the race is over); out comes the new state, the one request to send (never two at a time, the Wi-Fi check included), what to store and a sound cue. `wanted()` says which backend request the state calls for (a code, the pairing's status, the summary), `dueAt` when, with a backoff after failures. A request that got no answer at all (`network` on the reply) makes the bar ask `GET /api/wifi/status`: down, the app shows NO WI-FI and checks every 30 s; up, the backoff goes on. A summary whose last activity differs from `lastActivityId` chimes and shows the last activity, except the first one after a pairing.
 - `src/api.ts`: `call()` makes one request with a 10 s timeout and always resolves with a reply; `readPair`, `readStatus` and `readSummaryReply` turn statuses and bodies into replies (401 unauthorized, 409 not linked, anything else not 200 failed).
 - `src/storage.ts`: one `localStorage` value `{ device_token, last_activity_id, last_summary }`, read field by field, written only when it changes. The token is stored once the pairing is linked, not before.
@@ -57,7 +57,7 @@ Long texts (the pairing address) scroll by themselves: a text element with `widt
 
 ## Trying it on the bar
 
-- Against a local backend: run `pnpm dev --ip 0.0.0.0` in `stridebar-backend`, set `BASE_URL` to `http://<the Mac's LAN address>:8787` (the bar on the same Wi-Fi), build and install. Set it back to `"demo"` before committing.
+- Against a local backend: run `pnpm dev --ip 0.0.0.0` in `stridebar-backend`, set `BASE_URL` to `http://<the Mac's LAN address>:8787` (the bar on the same Wi-Fi), build and install. Set it back to the production address before committing.
 - `POST /api/input` only sends short presses: OK held (unlinking) can only be tried by hand.
 - `tiny` digits are hard to tell apart on a scaled-down capture (8 looks like 6): check them at full size before suspecting the clock.
 - Keep the bar silent while testing: `PUT /api/apps/settings?app_id=com.thomascarvalho.stridebar` with every field, with `"sound":false` (see `src/appmeta/settings.json` for the version and the fields). A new activity is logged (`console.info`) whether or not it chimes.

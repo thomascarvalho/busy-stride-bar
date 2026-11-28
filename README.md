@@ -8,9 +8,9 @@ App id: `com.thomascarvalho.stridebar`. It needs a bar with HTTP API 27.12.0 or 
 
 ![The front display with the week, the year against its goal, the last run, the countdown to a race, the pairing code and the hello, and the back display with the week and the last run](docs/screens.svg)
 
-These are screen captures taken from the bar in demo mode, redrawn as LED dots for the front and as pixels for the back. The captures themselves, at the bar's native resolution, are in [`screenshots/`](screenshots/).
+These are screen captures taken from the bar, the stats in demo mode, redrawn as LED dots for the front and as pixels for the back. The captures themselves, at the bar's native resolution, are in [`screenshots/`](screenshots/).
 
-> **Status:** the app is complete and runs in demo mode (`BASE_URL = "demo"` in `src/config.ts`): it pairs with a simulated server and shows realistic, fixed data. It goes live once the Stride Bar server is deployed.
+> The app talks to the Stride Bar server at `stridebar.carvalho-thomas.workers.dev`. To try every screen without a Strava account, set `BASE_URL = "demo"` in `src/config.ts` and build: it then pairs with a simulated server and shows fixed data.
 
 ## How it works
 
@@ -104,7 +104,7 @@ pnpm icons          # regenerates the two app icons in src/appmeta/
 pnpm screens        # redraws docs/screens.svg from the captures in screenshots/
 ```
 
-With `BASE_URL = "demo"` the app runs against a simulated server: the code is `K7F29Q` and the pairing goes through by itself after 10 seconds. There is no secret in this repository; see [`CLAUDE.md`](CLAUDE.md) for the architecture and for trying the app against a local server.
+With `BASE_URL = "demo"` in `src/config.ts` the app runs against a simulated server: the code is `K7F29Q` and the pairing goes through by itself after 10 seconds. Set it back to the server's address before committing. There is no secret in this repository; see [`CLAUDE.md`](CLAUDE.md) for the architecture and for trying the app against a local server.
 
 | File | Role |
 | --- | --- |
