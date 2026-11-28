@@ -2,7 +2,7 @@
 
 import type { DisplayElement, TextElement } from "@shared/device";
 import { measured } from "../fonts.ts";
-import { back, COLORS, firstFitting, text } from "./common.ts";
+import { AFTER_LOGO, back, COLORS, firstFitting, logo, text } from "./common.ts";
 
 /**
  * A first name the front can draw: capitals, accents dropped, letters, spaces and hyphens only,
@@ -42,16 +42,21 @@ export function helloFrame(firstname: string): DisplayElement[] {
  * Waiting: for the first summary, or for a pairing code. After a failure the bar says it is
  * trying again, and when.
  */
+/** A word in bold next to the app's logo: the screens between the stats. */
+function besideLogo(id: string, value: string, color: string): DisplayElement[] {
+  return [logo(), text("front", id, value, "bold", color, AFTER_LOGO, 4, "top_left")];
+}
+
 export function waitingFrame(what: "loading" | "pairing", failures: number, retryInMs: number): DisplayElement[] {
   if (failures > 0) {
     const seconds = Math.max(1, Math.ceil(retryInMs / 1000));
     return [
-      ...centred("message", ["RETRYING"], COLORS.accent),
+      ...besideLogo("message", "RETRYING", COLORS.accent),
       ...back("NO REPLY", "Can't reach the Stride Bar server", `Trying again in ${seconds} s`, ["Back: quit"]),
     ];
   }
   return [
-    ...centred("message", [what === "loading" ? "LOADING" : "PAIRING"], COLORS.dim),
+    ...besideLogo("message", what === "loading" ? "LOADING" : "PAIRING", COLORS.dim),
     ...back(what === "loading" ? "LOADING" : "PAIR", what === "loading" ? "Fetching your stats" : "Asking for a code", "One moment", ["Back: quit"]),
   ];
 }

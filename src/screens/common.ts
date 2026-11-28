@@ -218,3 +218,14 @@ export function strip(id: string, count: number, layout: { x: number; width: num
   }
   return elements;
 }
+
+/** The app's icon on the front, reused from appmeta/ by path: there is no second copy to keep in step. */
+export const LOGO_PATH = "appmeta/icon_front_8x8.png";
+
+/** The icon at the left edge, centred on the front's height. */
+export function logo(): DisplayElement {
+  return { type: "image", id: "logo", path: LOGO_PATH, x: FRONT.left, y: 4, display: "front" };
+}
+
+/** Where a text next to the logo starts: past the icon and a gap. */
+export const AFTER_LOGO = FRONT.left + 8 + 3;

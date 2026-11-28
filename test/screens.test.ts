@@ -378,3 +378,19 @@ test("every screen of both demo athletes fits, on every day of the week", () => 
     }
   }
 });
+
+test("the logo beside the waiting words and the pairing code, clear of them", () => {
+  const frames = [
+    waitingFrame("loading", 0, 0),
+    waitingFrame("pairing", 0, 0),
+    waitingFrame("loading", 3, 20_000),
+    pairingFrame("K7F29Q", "x.workers.dev", "code"),
+    pairingFrame("WMWMWM", "x.workers.dev", "code"),
+  ];
+  for (const elements of frames) {
+    const icon = byId(elements, "logo");
+    assert.ok(icon !== undefined && icon.type === "image" && icon.path === "appmeta/icon_front_8x8.png");
+    assertLayout(elements, "logo frame");
+    assert.ok(frontTexts(elements).every((el) => extent(el).left >= 11), "a text runs into the logo");
+  }
+});

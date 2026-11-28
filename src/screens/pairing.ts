@@ -1,7 +1,7 @@
 // The pairing screen: the code to type on the phone, and the address to type it at. Pure.
 
 import type { DisplayElement } from "@shared/device";
-import { back, COLORS, FRONT, text } from "./common.ts";
+import { back, COLORS, FRONT, logo, text } from "./common.ts";
 
 /** The address scrolls at this rate, in pixels per minute, once it has been still for a moment. */
 const SCROLL = { rate: 2400, startDelay: 800 };
@@ -28,7 +28,8 @@ export function pairingFrame(code: string, address: string, page: "code" | "addr
   // instead of clearing the whole front first and leaving it blank for a moment.
   const front: DisplayElement[] =
     page === "code"
-      ? [text("front", "line", code, "extra_large", COLORS.plain, 36, 0, "top_mid")]
+      ? // The logo on the left, the code centred in the room left of it.
+        [logo(), text("front", "line", code, "extra_large", COLORS.plain, 41, 0, "top_mid")]
       : [
           text("front", "line", "ON YOUR PHONE", "tiny", COLORS.dim, FRONT.left, 0, "top_left"),
           {
