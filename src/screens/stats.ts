@@ -125,7 +125,7 @@ export function weekFrame({ summary, goals, today, help = STATS_HELP, sport }: S
 }
 
 /** The last 12 weeks as columns on the right, the whole height of the front, the current one in white. */
-const WEEK_BARS = { barWidth: 2, gap: 1, top: 2, bottom: 15 };
+const WEEK_BARS = { barWidth: 1, gap: 1, top: 1, bottom: 15 };
 const WEEK_BARS_X = FRONT.right - (12 * (WEEK_BARS.barWidth + WEEK_BARS.gap) - WEEK_BARS.gap) + 1;
 
 /** The average of the complete weeks: the current one is still under way. */
@@ -135,8 +135,8 @@ export function weeklyAverage(weeks: readonly number[]): number {
 }
 
 /**
- * The average in big digits on the left, "avg" above its unit, and the 12 weeks as columns on
- * the right, over a dim line at the average's height: the weeks above it stand out.
+ * Said in words on the left, "15 KM" over "WEEKLY AVG", and the 12 weeks as thin columns on the
+ * right, over a dim line at the average's height: a small trend chart.
  */
 export function trendFrame({ summary, help = STATS_HELP }: StatsView): DisplayElement[] {
   const weeks = summary.weeks ?? [];
@@ -145,17 +145,14 @@ export function trendFrame({ summary, help = STATS_HELP }: StatsView): DisplayEl
   const best = Math.max(0, ...weeks);
   const height = WEEK_BARS.bottom - WEEK_BARS.top + 1;
 
-  const big = bigLeft("big", String(average), COLORS.plain);
-  const unitX = span(big).to + 3;
   const line =
     best > 0 && mean > 0
       ? [box("front", "avgline", COLORS.average, WEEK_BARS_X, WEEK_BARS.bottom - Math.max(1, Math.ceil((height * mean) / best)) + 1, FRONT.right - WEEK_BARS_X + 1, 1)]
       : [];
 
   return [
-    big,
-    text("front", "label", "avg", "tiny", COLORS.dim, unitX, 1, "top_left"),
-    text("front", "unit", "km", "tiny", COLORS.dim, unitX, 7, "top_left"),
+    text("front", "big", `${average} KM`, "bold", COLORS.plain, FRONT.left, 0, "top_left"),
+    text("front", "label", "WEEKLY AVG", "tiny", COLORS.dim, FRONT.left, 12, "mid_left"),
     // The line first: the columns are drawn over it.
     ...line,
     ...bars("wk", weeks, { x: WEEK_BARS_X, bottom: WEEK_BARS.bottom, height, barWidth: WEEK_BARS.barWidth, gap: WEEK_BARS.gap }, (i) =>

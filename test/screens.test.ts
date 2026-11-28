@@ -255,18 +255,18 @@ test("the 12 weeks: the average of the complete ones, the current one in white",
   const columns = rects(elements, "wk");
   assert.equal(columns.length, 12);
   assert.equal(columns[11]!.fill_colors[0], "#FFFFFFFF");
-  assert.equal(columns[6]!.height, 14, "the best week is the whole height");
-  assert.ok(columns.every((c) => c.x >= 37 && c.x + c.width - 1 <= 71 && c.y + c.height - 1 === 15));
-  assert.deepEqual(frontTexts(elements).map((el) => el.text), ["29", "avg", "km"]);
+  assert.equal(columns[6]!.height, 15, "the best week is the whole height");
+  assert.ok(columns.every((c) => c.x >= 49 && c.x + c.width - 1 <= 71 && c.y + c.height - 1 === 15));
+  assert.deepEqual(frontTexts(elements).map((el) => el.text), ["29 KM", "WEEKLY AVG"]);
   // The average's line, behind the columns: drawn before them, at 29/41 of the height.
   const line = byId(elements, "avgline") as RectangleElement;
-  assert.equal(line.y, 15 - Math.ceil((14 * weeklyAverage(weeks)) / 41) + 1);
+  assert.equal(line.y, 15 - Math.ceil((15 * weeklyAverage(weeks)) / 41) + 1);
   assert.ok(elements.indexOf(line) < elements.indexOf(columns[0]!));
   // Big averages (rides) still leave the columns room.
   for (const avg of [0, 9, 113, 999]) {
     const frame = trendFrame({ summary: { ...summary(0, 0, null), weeks: new Array(12).fill(avg) }, goals: DEFAULT_GOALS, today: TODAY });
     assertLayout(frame, `trend ${avg}`);
-    assert.ok(frontTexts(frame).every((el) => extent(el).right + 1 < 37), `trend ${avg}: a text touches the columns`);
+    assert.ok(frontTexts(frame).every((el) => extent(el).right + 3 < 49), `trend ${avg}: a text runs into the columns`);
   }
 });
 
