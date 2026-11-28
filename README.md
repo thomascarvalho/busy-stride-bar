@@ -4,6 +4,10 @@ Your running and riding stats on the BUSY Bar: the week day by day, the last 12 
 
 No account to create and nothing to copy: the bar shows a code, you type it on your phone and connect Strava, and it is paired in thirty seconds.
 
+[![Stride Bar in 30 seconds: a BUSY Bar on a desk lights up with the week, then the screens one after the other, the pairing from a phone and a new run showing up. Click to play.](docs/film.jpg)](https://stridebar.app/static/stride-bar.mp4)
+
+A 30-second film, no sound: [watch it](https://stridebar.app/static/stride-bar.mp4). Every screen in it is a real capture from the app.
+
 App id: `com.thomascarvalho.stridebar`. It needs a bar with HTTP API 27.12.0 or later, and was developed and tested on firmware 1.5.1 (HTTP API 27.16.0).
 
 ![The front display with the week and its days, the last 12 weeks, the year, the streak, the last run and its personal records, and the back display with the week and the last run](docs/screens.svg)
