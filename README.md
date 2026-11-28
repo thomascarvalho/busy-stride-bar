@@ -81,7 +81,7 @@ Stride Bar is not made by or affiliated with Strava.
 Download `com.thomascarvalho.stridebar-<version>.tgz` from the [latest release](https://github.com/thomascarvalho/busy-stride-bar/releases/latest), then send it to the bar connected over USB:
 
 ```sh
-npx -p @busy-app/cli busy-cli app install com.thomascarvalho.stridebar-0.2.0.tgz
+npx -p @busy-app/cli busy-cli app install com.thomascarvalho.stridebar-0.2.1.tgz
 ```
 
 Over Wi-Fi, HTTP API access must be enabled in the bar's web interface (Network, then HTTP API). Add `--addr <host>` to the command, plus `--password <password>` if password protection is on.
