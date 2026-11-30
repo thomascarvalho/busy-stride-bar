@@ -9,8 +9,8 @@ import { confirmFrame, helloFrame, offlineFrame, unlinkingFrame, waitingFrame } 
 import { pairingFrame, pairingPage } from "./pairing.ts";
 import { lastFrame, lastPages, monthFrame, monthPages, streakFrame, trendFrame, weekFrame, yearFrame, yearPages } from "./stats.ts";
 
-/** The year and the last activity cycle through their pages at this pace. */
-export const PAGE_MS = 3000;
+/** The month, the year and the last activity cycle through their pages at this pace: long enough to read each one. */
+export const PAGE_MS = 5000;
 
 export interface Shown {
   elements: DisplayElement[];
@@ -112,7 +112,7 @@ export function frame(state: State, { now, today, offsetMinutes, address, goals,
   const ms = now - state.shownAt;
   const rotateIn = (stay: number) => (state.rotate ? Math.max(0, stay - ms) : Infinity);
   const still_ = (elements: DisplayElement[]): Shown => ({ elements: [...elements, ...indicator(state)], msUntilChange: Infinity, msUntilRotate: rotateIn(ROTATE_MS) });
-  /** A screen with pages: the next one every 3 s, and while rotating, time for all of them. */
+  /** A screen with pages: the next one every 5 s, and while rotating, time for all of them. */
   const paged = (pages: number, draw: (page: number) => DisplayElement[]): Shown => ({
     elements: [...draw(Math.floor(ms / PAGE_MS)), ...indicator(state)],
     msUntilChange: pages < 2 ? Infinity : PAGE_MS - (ms % PAGE_MS),

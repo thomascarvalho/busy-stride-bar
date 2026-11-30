@@ -32,10 +32,10 @@ Turn the wheel to go from one to the next. Each screen has its own colour: the w
 | --- | --- |
 | Week | the week's kilometres, and each day from Monday as a bar, today in white, a dot for a day without |
 | 12 weeks | `24 KM` over `WEEKLY AVG`, the average of the complete weeks, and the last 12 weeks as a small chart on the right, the current one in white, over a dim line at the average's height |
-| Month | in cyan, three pages of 3 seconds: the month's kilometres and how many runs, the metres climbed, the hours on the move; a dot per day so far along the bottom, cyan on the days with a run, white for today |
+| Month | in cyan, three pages of 5 seconds: the month's kilometres and how many runs, the metres climbed, the hours on the move; a dot per day so far along the bottom, cyan on the days with a run, white for today |
 | Year | in gold, the same three pages for the year; a segment per month so far along the bottom, gold for the months with a run, white for this one |
 | Streak | `9 WEEKS IN A ROW` with at least one run, and the last 12 weeks along the bottom: green when active, white for this week once it counts |
-| Last activity | pages of 3 seconds: distance, pace (`5:06 /km`) or speed (`28 km/h`), climbing (`+85 m`), personal records in green (`2 PRs`) and kudos; and when it was (`TODAY`, `FRI`, `21 NOV`) |
+| Last activity | pages of 5 seconds: distance, pace (`5:06 /km`) or speed (`28 km/h`), climbing (`+85 m`), personal records in green (`2 PRs`) and kudos; and when it was (`TODAY`, `FRI`, `21 NOV`) |
 
 "Runs" reads "rides" with the Cycling setting, "outings" with Both. With a weekly or yearly goal set, a gauge towards it runs along the bottom of the week and the year, and the year says how far ahead or behind the goal's pace you are.
 
