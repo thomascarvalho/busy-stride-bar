@@ -102,6 +102,29 @@ export interface Step {
  */
 export const STATS = ["week", "plan", "weeks", "month", "year", "streak", "last"] as const;
 export type StatsScreen = (typeof STATS)[number];
+/**
+ * Whether the summary has what a screen shows: one cached before the 12 weeks, the month or the
+ * streak lacks them; the plan's screen needs a Runna plan with a workout or a race ahead.
+ */
+export function shows(screen: StatsScreen, summary: Summary): boolean {
+  if (screen === "plan") return summary.plan !== undefined && (summary.plan.next !== null || summary.plan.race !== null);
+  if (screen === "weeks") return summary.weeks !== undefined;
+  if (screen === "month") return summary.month !== undefined;
+  if (screen === "streak") return summary.streak !== undefined;
+  return true;
+}
+
+/** The index one screen further, past the screens with nothing to show: every turn of the wheel shows another one. */
+function moved(state: State, by: 1 | -1): number {
+  let index = state.index + by;
+  for (let i = 0; i < STATS.length && state.summary !== null; i++) {
+    const screen = STATS[((index % STATS.length) + STATS.length) % STATS.length]!;
+    if (shows(screen, state.summary)) break;
+    index += by;
+  }
+  return index;
+}
+
 /** Where a new activity sends the screens. */
 const LAST_INDEX = STATS.indexOf("last");
 
@@ -314,10 +337,10 @@ export function step(state: State, event: Event, now: number): Step {
     outcome = only({ ...state, rotate: !state.rotate, shownAt: now });
   } else if (event.type === "rotate") {
     if (state.view !== "stats" || !state.rotate || state.offline) return { state, send: null, save: null };
-    outcome = only({ ...state, index: state.index + 1, shownAt: now });
+    outcome = only({ ...state, index: moved(state, 1), shownAt: now });
   } else if (event.type === "wheel") {
     if (state.view !== "stats" || state.offline) return { state, send: null, save: null };
-    outcome = only({ ...state, index: state.index + event.step, shownAt: now });
+    outcome = only({ ...state, index: moved(state, event.step), shownAt: now });
   } else if (event.type === "refresh") {
     // Only a linked bar has a summary to fetch; one already on its way will do. While the Wi-Fi
     // is not up, it is checked again at once instead.

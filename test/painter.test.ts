@@ -118,6 +118,24 @@ test("after a failed request the next frame is sent in full, since the screen is
   assert.deepEqual(screen.drawn[1], ["a=1", "b=2"]);
 });
 
+test("after a refused frame, what may still be on the device is cleared with the next one", () => {
+  const screen = fakeScreen();
+  const painter = new Painter(screen);
+
+  // The week's seven bars are on the device.
+  painter.paint([text("a", "1"), text("bar5", "x"), text("bar6", "y")]);
+  painter.settled(false);
+  // The display is held: the next screen's clear and draw are both refused.
+  painter.paint([text("a", "2"), text("bar9", "z")]);
+  painter.settled(true);
+  painter.settled(true);
+  // Once it is free, a third screen: everything of the first two that it lacks goes.
+  painter.paint([text("a", "3")]);
+
+  assert.deepEqual(screen.cleared[screen.cleared.length - 1]?.sort(), ["bar5", "bar6", "bar9"]);
+  assert.deepEqual(screen.drawn[screen.drawn.length - 1], ["a=3"]);
+});
+
 test("a failed request does not resend by itself: retrying is the caller's decision", () => {
   const screen = fakeScreen();
   const painter = new Painter(screen);

@@ -13,6 +13,8 @@ export class Painter {
   private readonly screen: Screen;
   /** What the device was last sent for each id, serialized. */
   private shown = new Map<string, string>();
+  /** `shown` before the last frame went out: what the device had if that frame is refused. */
+  private before = new Map<string, string>();
   /** Requests sent and not answered yet. */
   private inFlight = 0;
   /** The newest frame asked for while the device was busy. */
@@ -57,6 +59,7 @@ export class Painter {
       if (!next.has(id)) stale.push(id);
     });
 
+    this.before = this.shown;
     this.shown = next;
 
     // Both at once: neither names an element the other does. The clear goes first, so an element
@@ -74,14 +77,20 @@ export class Painter {
   /**
    * To be called once for every `draw` and `clear` the screen was handed, when the device answered.
    *
-   * After a failure the screen is in an unknown state: the next frame is sent in full. It is not
-   * sent from here, so a device in trouble is not hammered; when to try again is up to the caller.
+   * After a failure the screen is in an unknown state: the next frame is sent in full, and every
+   * element of the last two frames it lacks is cleared, in case the device still shows it. It is
+   * not sent from here, so a device in trouble is not hammered; when to try again is up to the
+   * caller.
    */
   settled(failed: boolean): void {
     if (this.inFlight > 0) this.inFlight--;
 
     if (failed) {
-      this.shown = new Map();
+      const unknown = new Map<string, string>();
+      this.before.forEach((_, id) => unknown.set(id, ""));
+      this.shown.forEach((_, id) => unknown.set(id, ""));
+      this.shown = unknown;
+      this.before = unknown;
       this.held = undefined;
     }
 

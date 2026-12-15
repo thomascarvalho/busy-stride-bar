@@ -1,7 +1,7 @@
 // What both displays show for a state of the machine, and when that picture next changes. Pure.
 
 import type { DisplayElement } from "@shared/device";
-import { STATS, type State, type StatsScreen } from "../machine.ts";
+import { shows, STATS, type State, type StatsScreen } from "../machine.ts";
 import type { Sport } from "../settings.ts";
 import type { Goals, Summary } from "../summary.ts";
 import { box, COLORS, FRONT } from "./common.ts";
@@ -41,11 +41,7 @@ export interface Context {
  * streak lacks them; the plan's screen needs a Runna plan with a workout or a race still ahead.
  */
 export function hasData(screen: StatsScreen, summary: Summary): boolean {
-  if (screen === "plan") return summary.plan !== undefined && planPages(summary.plan).length > 0;
-  if (screen === "weeks") return summary.weeks !== undefined;
-  if (screen === "month") return summary.month !== undefined;
-  if (screen === "streak") return summary.streak !== undefined;
-  return true;
+  return shows(screen, summary);
 }
 
 /**

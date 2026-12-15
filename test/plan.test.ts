@@ -99,7 +99,13 @@ test("a strength day shows its duration, the race its countdown", () => {
   const raceDay = planFrame(view({ ...PLAN, next: null, race: { date: dateOf(TODAY), km: 42.2, days: 0 } }), 0);
   assert.deepEqual([textOf(raceDay, "big"), textOf(raceDay, "unit"), textOf(raceDay, "label"), textOf(raceDay, "context")], ["42.2", "km", "RACE", "TODAY"]);
   assert.equal(textOf(raceDay, "b_value"), "Today");
-  assert.equal(textOf(planFrame(view({ ...PLAN, race: { ...PLAN.race!, days: 1 } }), 1), "unit"), "day");
+  assert.equal(textOf(planFrame(view({ ...PLAN, race: { date: dateOf(TODAY + 1), km: 21.1, days: 1 } }), 1), "unit"), "day");
+  // A summary from two days ago: counted from the race's date, not the days it said then.
+  assert.equal(textOf(planFrame(view({ ...PLAN, race: { ...PLAN.race!, days: 84 } }), 1), "big"), "82");
+
+  // A kind named after an object's method is spelled like any unknown one.
+  const odd = planFrame(view({ ...PLAN, next: { ...PLAN.next!, type: "toString" } }), 0);
+  assert.equal(textOf(odd, "context"), "TOSTRING");
 });
 
 test("every kind of workout, distance, duration and day fits the front", () => {

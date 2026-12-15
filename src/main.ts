@@ -70,12 +70,12 @@ const painter = new Painter({
 
 function settled(what: string, error: string | undefined): void {
   if (error === HELD) {
-    // Said once: a status can stay on the display for hours.
+    // Counted once a frame, on its draw; said once: a status can stay on the display for hours.
     if (heldInARow === 0) console.info(`${APP}: display held by a higher priority, waiting`);
-    heldInARow++;
+    if (what === "draw" || heldInARow === 0) heldInARow++;
   } else {
     if (error !== undefined) report(what, error);
-    heldInARow = 0;
+    if (what === "draw") heldInARow = 0;
   }
   painter.settled(error !== undefined);
   if (stopped || error === undefined || retryTimer !== undefined) return;
@@ -100,7 +100,8 @@ function paint(now: number): void {
   });
   changesIn = shown.msUntilChange;
   rotatesIn = shown.msUntilRotate;
-  painter.paint(shown.elements);
+  // While the display is held, the pages and screens still turn, but only the retry asks the device.
+  if (heldInARow === 0 || retryTimer === undefined) painter.paint(shown.elements);
   schedule();
 }
 

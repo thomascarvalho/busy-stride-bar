@@ -419,8 +419,8 @@ const KINDS: Record<string, { front: string[]; back: string }> = {
 };
 
 function kind(type: string): { front: string[]; back: string } {
-  const known = KINDS[type];
-  if (known !== undefined) return known;
+  // Not `KINDS[type]`: a type named after an object's method ("toString") would find it.
+  if (Object.prototype.hasOwnProperty.call(KINDS, type)) return KINDS[type]!;
   const words = type.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim().split(" ").filter((word) => word !== "");
   if (words.length === 0) return { front: ["WORKOUT"], back: "Workout" };
   const spelled = words.join(" ").toLowerCase();
@@ -471,8 +471,9 @@ export function planFrame({ summary, today, help = STATS_HELP }: StatsView, page
     ];
   }
 
-  const race = plan.race!;
-  const day = dayNumber(race.date);
+  const day = dayNumber(plan.race!.date);
+  // Counted from the race's date when it reads: a summary from yesterday still counts down right.
+  const race = { ...plan.race!, days: day === null ? plan.race!.days : Math.max(0, day - today) };
   const shown: Figure =
     race.days > 0 ? { value: String(race.days), unit: race.days === 1 ? "day" : "days" } : race.km !== null && race.km > 0 ? { value: planKm(race.km), unit: "km" } : { value: "--", unit: "" };
   const lines = race.days > 0 ? (race.km !== null && race.km > 0 ? [`${planKm(race.km)} KM`] : []) : ["TODAY"];

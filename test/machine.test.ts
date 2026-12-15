@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Reply } from "../src/api.ts";
 import { dayNumber } from "../src/calendar.ts";
 import { demoSummary } from "../src/demo.ts";
-import { backoff, boot, HELLO_MS, REFRESH_MS, STATS, step, WIFI_GRACE_MS, wakeAt, type Request, type State, type Wifi } from "../src/machine.ts";
+import { backoff, boot, HELLO_MS, REFRESH_MS, STATS, step, WIFI_GRACE_MS, wakeAt, type Event, type Request, type State, type Wifi } from "../src/machine.ts";
 import { EMPTY } from "../src/storage.ts";
 
 const TOKEN = "c".repeat(43);
@@ -213,6 +213,31 @@ test("the wheel turns the stats screens, in a loop, and nothing else", () => {
 
   const pairing = new Bar();
   assert.equal(step(pairing.state, { type: "wheel", step: 1 }, pairing.now).state.index, 0);
+});
+
+test("without a Runna plan, the wheel and the rotation go past the plan's screen: every turn shows another screen", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: { ...SUMMARY, plan: undefined } });
+  const screens: string[] = [];
+  const turn = (event: Event) => {
+    bar.state = step(bar.state, event, bar.now).state;
+    screens.push(STATS[((bar.state.index % STATS.length) + STATS.length) % STATS.length]!);
+  };
+  for (let i = 0; i < 6; i++) turn({ type: "wheel", step: 1 });
+  assert.deepEqual(screens, ["weeks", "month", "year", "streak", "last", "week"]);
+  screens.length = 0;
+  turn({ type: "wheel", step: -1 });
+  turn({ type: "wheel", step: -1 });
+  assert.deepEqual(screens, ["last", "streak"]);
+
+  const rotating = new Bar({ device_token: OLD, last_activity_id: null, last_summary: { ...SUMMARY, plan: undefined } });
+  rotating.state = { ...rotating.state, rotate: true, index: 0 };
+  rotating.state = step(rotating.state, { type: "rotate" }, rotating.now).state;
+  assert.equal(STATS[rotating.state.index % STATS.length], "weeks", "no second turn on the 12 weeks");
+
+  // With a plan, its screen comes right after the week.
+  const planned = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
+  planned.state = step(planned.state, { type: "wheel", step: 1 }, planned.now).state;
+  assert.equal(STATS[planned.state.index], "plan");
 });
 
 const NETWORK: Reply = { type: "failed", reason: "offline", network: true };
