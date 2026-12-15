@@ -8,7 +8,7 @@ No account to create and nothing to copy: the bar shows a code, you type it on y
 
 A 30-second film, no sound: [watch it](https://stridebar.app/static/stride-bar.mp4). Every screen in it is a real capture from the app.
 
-App id: `com.thomascarvalho.stridebar`. It needs a bar with HTTP API 27.12.0 or later, and was developed and tested on firmware 1.5.1 (HTTP API 27.16.0).
+App id: `com.thomascarvalho.stridebar`. It needs a bar with HTTP API 27.12.0 or later, was developed on firmware 1.5.1 (HTTP API 27.16.0) and runs on firmware 1.6.2 (HTTP API 29.1.0).
 
 ![The front display with the week and its days, the last 12 weeks, the year, the streak, the last run and its personal records, and the back display with the week and the last run](docs/screens.svg)
 

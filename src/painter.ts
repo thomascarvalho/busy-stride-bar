@@ -106,3 +106,18 @@ export class Painter {
     this.held = undefined;
   }
 }
+
+/**
+ * What the device answers when a draw's priority is too low: a Draw tool status (priority 55 since
+ * firmware 1.6.2) or a BUSY or CUSTOM session holds the display.
+ */
+export const HELD = "HTTP 409";
+
+/**
+ * How long after a refused draw the frame is sent again: a second for a device in trouble; for a
+ * held display, 5 s, then twice as long each time it is still held, up to a minute.
+ */
+export function retryDelay(error: string, heldInARow: number): number {
+  if (error !== HELD) return 1000;
+  return Math.min(60_000, 5000 * 2 ** Math.max(0, heldInARow - 1));
+}

@@ -6,7 +6,7 @@ import { BASE_URL, PAIR_ADDRESS } from "./config.ts";
 import { demoBackend } from "./demo.ts";
 import { toAction } from "./input.ts";
 import { boot, step, wakeAt, type Event, type Request, type State } from "./machine.ts";
-import { Painter } from "./painter.ts";
+import { HELD, Painter, retryDelay } from "./painter.ts";
 import { frame } from "./screens/app.ts";
 import { DEFAULTS, readSettings, SETTINGS_VERSION, type Settings } from "./settings.ts";
 import { StoredValue } from "./storage.ts";
@@ -16,9 +16,6 @@ const APP = manifest.id;
 /** What the device answers when asked to clear elements it is not showing. */
 const ALREADY_GONE = "HTTP 400";
 
-
-/** How long after a draw the device did not take the frame is sent again. */
-const RETRY_MS = 1000;
 
 /**
  * Added to every wait: the bar's clock moves in steps of about 4 ms, so a timer that fires right on
@@ -53,6 +50,8 @@ let rotatesIn = Infinity;
 
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
+/** Draws refused in a row because something with a higher priority holds the display. */
+let heldInARow = 0;
 let unbindInput: BusyUnbind | undefined;
 
 function report(what: string, error: unknown): void {
@@ -70,15 +69,22 @@ const painter = new Painter({
 });
 
 function settled(what: string, error: string | undefined): void {
-  if (error !== undefined) report(what, error);
+  if (error === HELD) {
+    // Said once: a status can stay on the display for hours.
+    if (heldInARow === 0) console.info(`${APP}: display held by a higher priority, waiting`);
+    heldInARow++;
+  } else {
+    if (error !== undefined) report(what, error);
+    heldInARow = 0;
+  }
   painter.settled(error !== undefined);
   if (stopped || error === undefined || retryTimer !== undefined) return;
 
-  // Not right away: a device in trouble gets a moment before the frame is sent again.
+  // Not right away: a device in trouble gets a moment, a held display longer, before the frame is sent again.
   retryTimer = setTimeout(() => {
     retryTimer = undefined;
     paint(Date.now());
-  }, RETRY_MS);
+  }, retryDelay(error, heldInARow));
 }
 
 function paint(now: number): void {

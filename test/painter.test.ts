@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DisplayElement } from "../shared/device.ts";
-import { Painter } from "../src/painter.ts";
+import { HELD, Painter, retryDelay } from "../src/painter.ts";
 
 /** Stands in for the device: records what it is asked to draw and clear. */
 function fakeScreen() {
@@ -177,4 +177,11 @@ test("invalidating while the device is busy still resends everything afterwards"
   painter.settled(false);
 
   assert.deepEqual(screen.drawn, [["a=1"], ["a=1"]]);
+});
+
+test("a frame the device refused is sent again after a second, one held by a higher priority later and later", () => {
+  assert.equal(retryDelay("HTTP 500", 1), 1000);
+  assert.equal(retryDelay("timeout", 7), 1000);
+  // A Draw tool status (priority 55) or a BUSY session holds the display: no point asking every second.
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 20].map((n) => retryDelay(HELD, n)), [5000, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000]);
 });

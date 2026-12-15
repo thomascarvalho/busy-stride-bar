@@ -47,7 +47,7 @@ Long texts (the pairing address) scroll by themselves: a text element with `widt
 
 - Front 72×16 RGB, back 160×80 greyscale (keep x ≤ 144). Text is printable ASCII only. `extra_large` has no lowercase.
 - 128 KiB heap: parse only the fields used, keep only the last summary.
-- One draw request in flight at most; redraw only when the picture changes.
+- One draw request in flight at most; redraw only when the picture changes. A refused draw is sent again after 1 s; one refused with 409 (the display is held: a Draw tool status, priority 55 since firmware 1.6.2, or a BUSY or CUSTOM session, during which no draw is accepted) after 5 s, twice as long each time up to a minute, said once in the log.
 - Network: the summary every 10 minutes, no more; pairing status at the backend's `poll_interval`; Wi-Fi checked every 5 s while down, every 2 s while connecting. Every request has a timeout and a bounded backoff.
 - Never call Strava from the bar, never log the device token.
 - The runtime's `Date` knows the bar's time zone (checked on firmware 1.5.1: same offset as `GET /api/time`); the app still reads `/api/time` once at startup.
