@@ -9,8 +9,15 @@ import type { Summary } from "./summary.ts";
 export const HELLO_MS = 2000;
 /** The summary is fetched again this long after the last one came in. */
 export const REFRESH_MS = 10 * 60_000;
-/** While the Wi-Fi is down, it is checked again this often. */
-export const WIFI_MS = 30_000;
+/** While the Wi-Fi is down, it is checked again this often: a question to the bar itself, cheap. */
+export const WIFI_MS = 5000;
+/** While the Wi-Fi is connecting (the bar just woke up), it is checked again this often. */
+export const CONNECTING_MS = 2000;
+/** A Wi-Fi still connecting after this long says NO WI-FI. */
+export const WIFI_GRACE_MS = 20_000;
+
+/** The bar's Wi-Fi: up, coming up, down, or null when the bar could not tell. */
+export type Wifi = "up" | "connecting" | "down" | null;
 
 /** `confirm` asks before unlinking the bar, `unlinking` waits for the backend to do it. */
 export type View = "loading" | "pairing" | "hello" | "stats" | "confirm" | "unlinking";
@@ -47,9 +54,14 @@ export interface State {
   dueAt: number;
   /** Failed requests to the backend in a row, for the backoff. */
   failures: number;
-  /** When to ask the bar about its Wi-Fi, if a request went unanswered or the Wi-Fi is down. */
+  /**
+   * When to ask the bar about its Wi-Fi, if a request went unanswered or the Wi-Fi is not up. No
+   * request to the backend while it is set: the Wi-Fi is asked first.
+   */
   wifiAt: number | null;
-  /** The Wi-Fi is down: no request to the backend until it is back. */
+  /** Since when the Wi-Fi has not been up, as the bar last said, for the grace while it connects. */
+  wifiLostAt: number | null;
+  /** The Wi-Fi is down, or connecting for too long: NO WI-FI, and no request to the backend until it is back. */
   offline: boolean;
   /**
    * Which stats screen is up, counted without bound over `STATS`, in both directions; a screen
@@ -65,8 +77,7 @@ export interface State {
 export type Event =
   | { type: "tick" }
   | { type: "reply"; call: Call; reply: Reply }
-  /** The bar's Wi-Fi: up, down, or null when the bar could not tell. */
-  | { type: "wifi"; connected: boolean | null }
+  | { type: "wifi"; wifi: Wifi }
   | { type: "wheel"; step: 1 | -1 }
   /** OK: fetch the summary now; on the confirmation, cancel. */
   | { type: "refresh" }
@@ -123,6 +134,7 @@ export function boot(saved: Stored, now: number, rotate = false): State {
     dueAt: now,
     failures: 0,
     wifiAt: null,
+    wifiLostAt: null,
     offline: false,
     index: 0,
     rotate,
@@ -141,7 +153,7 @@ export function wakeAt(state: State): number {
   let at = Infinity;
   if (state.pending === null) {
     if (state.wifiAt !== null) at = state.wifiAt;
-    if (!state.offline) at = Math.min(at, state.dueAt);
+    else if (!state.offline) at = Math.min(at, state.dueAt);
   }
   if (state.view === "hello") at = Math.min(at, state.helloUntil);
   if (state.pairing !== null) at = Math.min(at, state.pairing.expiresAt);
@@ -247,11 +259,16 @@ function onReply(state: State, call: Call, reply: Reply, now: number): Outcome {
   return state.view === "unlinking" ? { ...outcome, state: { ...outcome.state, dueAt: now } } : outcome;
 }
 
-function onWifi(state: State, connected: boolean | null, now: number): State {
-  // Down: everything waits for it, checked every 30 s.
-  if (connected === false) return { ...state, offline: true, wifiAt: now + WIFI_MS };
-  // Up, or the bar could not tell: the backend is tried again, at once if the bar was offline.
-  return { ...state, offline: false, wifiAt: null, dueAt: state.offline ? now : state.dueAt };
+function onWifi(state: State, wifi: Wifi, now: number): State {
+  if (wifi === "down") return { ...state, offline: true, wifiAt: now + WIFI_MS, wifiLostAt: state.wifiLostAt ?? now };
+  if (wifi === "connecting") {
+    // Coming up, as when the bar just woke: the screen stays, until it takes too long.
+    const lostAt = state.wifiLostAt ?? now;
+    return { ...state, offline: state.offline || now - lostAt >= WIFI_GRACE_MS, wifiAt: now + CONNECTING_MS, wifiLostAt: lostAt };
+  }
+  // Up, or the bar could not tell: the backend is tried again, at once if the Wi-Fi was not up.
+  const waited = state.offline || state.wifiLostAt !== null;
+  return { ...state, offline: false, wifiAt: null, wifiLostAt: null, dueAt: waited ? now : state.dueAt };
 }
 
 /** Leaves the confirmation for the screen it came from. */
@@ -267,10 +284,10 @@ function onTime(state: State, now: number): State {
   return next;
 }
 
-/** The next request, if one is due and none is on its way: the Wi-Fi first, the backend only while online. */
+/** The next request, if one is due and none is on its way: the Wi-Fi first, the backend only once it is up. */
 function due(state: State, now: number): Request | null {
   if (state.pending !== null) return null;
-  if (state.wifiAt !== null && now >= state.wifiAt) return "wifi";
+  if (state.wifiAt !== null) return now >= state.wifiAt ? "wifi" : null;
   if (!state.offline && now >= state.dueAt) return wanted(state);
   return null;
 }
@@ -284,7 +301,7 @@ export function step(state: State, event: Event, now: number): Step {
     outcome = onReply({ ...state, pending: null }, event.call, event.reply, now);
   } else if (event.type === "wifi") {
     if (state.pending !== "wifi") return { state, send: null, save: null };
-    outcome = only(onWifi({ ...state, pending: null }, event.connected, now));
+    outcome = only(onWifi({ ...state, pending: null }, event.wifi, now));
   } else if (state.view === "confirm") {
     // Only the big button unlinks; every other key cancels.
     if (event.type === "start") outcome = only(show({ ...state, unlinkFailed: false, dueAt: now }, "unlinking", now));
@@ -302,10 +319,10 @@ export function step(state: State, event: Event, now: number): Step {
     if (state.view !== "stats" || state.offline) return { state, send: null, save: null };
     outcome = only({ ...state, index: state.index + event.step, shownAt: now });
   } else if (event.type === "refresh") {
-    // Only a linked bar has a summary to fetch; one already on its way will do. Offline, the
-    // Wi-Fi is checked again at once instead.
+    // Only a linked bar has a summary to fetch; one already on its way will do. While the Wi-Fi
+    // is not up, it is checked again at once instead.
     if (state.token === null || state.view === "hello") return { state, send: null, save: null };
-    outcome = only(state.offline ? { ...state, wifiAt: now } : { ...state, dueAt: now });
+    outcome = only(state.wifiAt !== null ? { ...state, wifiAt: now } : { ...state, dueAt: now });
   }
 
   let next = onTime(outcome.state, now);

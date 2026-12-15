@@ -161,8 +161,8 @@ export async function getTime(): Promise<string> {
   return body.timestamp;
 }
 
-/** Whether the bar's Wi-Fi is up: GET /api/wifi/status answers "connected", "connecting", "disconnected"... */
-export async function getWifiConnected(): Promise<boolean> {
+/** The bar's Wi-Fi state, as GET /api/wifi/status says it: "connected", "connecting", "disconnected"... */
+export async function getWifiState(): Promise<string> {
   const res = await fetch(`${API}/wifi/status`);
 
   if (!res.ok) {
@@ -170,5 +170,5 @@ export async function getWifiConnected(): Promise<boolean> {
   }
 
   const body = (await res.json()) as { state?: unknown };
-  return body.state === "connected";
+  return typeof body.state === "string" ? body.state : "";
 }

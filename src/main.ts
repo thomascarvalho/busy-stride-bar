@@ -1,4 +1,4 @@
-import { displayClear, displayDraw, getAppSettings, getTime, getWifiConnected } from "@shared/device";
+import { displayClear, displayDraw, getAppSettings, getTime, getWifiState } from "@shared/device";
 import { call, type Fetch } from "./api.ts";
 import manifest from "./appmeta/manifest.json";
 import { localDay, offsetOf } from "./calendar.ts";
@@ -139,11 +139,11 @@ function send(event: Event): void {
 
 function request(what: Request): void {
   if (what === "wifi") {
-    getWifiConnected().then(
-      (connected) => send({ type: "wifi", connected }),
+    getWifiState().then(
+      (wifi) => send({ type: "wifi", wifi: wifi === "connected" ? "up" : wifi === "connecting" ? "connecting" : "down" }),
       (error: unknown) => {
         report("wifi status", error);
-        send({ type: "wifi", connected: null });
+        send({ type: "wifi", wifi: null });
       },
     );
     return;

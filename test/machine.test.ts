@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Reply } from "../src/api.ts";
 import { dayNumber } from "../src/calendar.ts";
 import { demoSummary } from "../src/demo.ts";
-import { backoff, boot, HELLO_MS, REFRESH_MS, step, wakeAt, type Request, type State } from "../src/machine.ts";
+import { backoff, boot, HELLO_MS, REFRESH_MS, step, WIFI_GRACE_MS, wakeAt, type Request, type State, type Wifi } from "../src/machine.ts";
 import { EMPTY } from "../src/storage.ts";
 
 const TOKEN = "c".repeat(43);
@@ -39,9 +39,9 @@ class Bar {
     this.tick();
   }
 
-  wifi(connected: boolean | null) {
+  wifi(wifi: Wifi) {
     assert.equal(this.state.pending, "wifi");
-    const result = step(this.state, { type: "wifi", connected }, this.now);
+    const result = step(this.state, { type: "wifi", wifi }, this.now);
     this.state = result.state;
     if (result.send !== null) this.sent.push(result.send);
   }
@@ -217,24 +217,65 @@ test("the wheel turns the stats screens, in a loop, and nothing else", () => {
 
 const NETWORK: Reply = { type: "failed", reason: "offline", network: true };
 
-test("an unanswered request checks the Wi-Fi: down, the bar waits for it, checking every 30 s", () => {
+test("an unanswered request checks the Wi-Fi: down, the bar waits for it, checking every 5 s", () => {
   const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
   bar.reply(NETWORK);
   assert.equal(bar.take(), "wifi", "checked at once");
-  bar.wifi(false);
+  bar.wifi("down");
   assert.equal(bar.state.offline, true);
   bar.wait();
-  assert.equal(bar.now - 1_000_000, 30_000);
+  assert.equal(bar.now - 1_000_000, 5000);
   assert.equal(bar.take(), "wifi");
-  bar.wifi(false);
+  bar.wifi("down");
   bar.press("wheel");
   assert.equal(bar.state.index, 0, "the wheel does nothing offline");
   // OK checks again now.
   bar.press("refresh");
   assert.equal(bar.take(), "wifi");
-  bar.wifi(true);
+  bar.wifi("up");
   assert.equal(bar.state.offline, false);
   assert.equal(bar.take(), "summary", "tried again at once");
+});
+
+test("at power on the Wi-Fi is still connecting: the stats stay, no NO WI-FI, the summary as soon as it is up", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
+  assert.equal(bar.take(), "summary");
+  bar.reply(NETWORK);
+  assert.equal(bar.take(), "wifi");
+  bar.wifi("connecting");
+  assert.equal(bar.state.offline, false, "connecting is not offline yet");
+  assert.equal(bar.state.view, "stats");
+  bar.wait();
+  assert.equal(bar.now - 1_000_000, 2000, "checked again soon");
+  assert.equal(bar.take(), "wifi", "the Wi-Fi first, not the backend");
+  bar.wifi("connecting");
+  bar.press("refresh");
+  assert.equal(bar.take(), "wifi", "OK while connecting checks the Wi-Fi");
+  bar.wifi("up");
+  assert.equal(bar.state.offline, false);
+  assert.equal(bar.state.wifiAt, null);
+  assert.equal(bar.take(), "summary", "tried again at once, without the backoff");
+  bar.reply({ type: "summary", summary: SUMMARY });
+  assert.equal(bar.state.failures, 0);
+});
+
+test("a Wi-Fi connecting for too long says NO WI-FI", () => {
+  const bar = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
+  bar.take();
+  bar.reply(NETWORK);
+  const lost = bar.now;
+  bar.wifi("connecting");
+  while (bar.now - lost < WIFI_GRACE_MS) {
+    assert.equal(bar.state.offline, false);
+    bar.wait();
+    assert.equal(bar.take(), "wifi", "never the backend while connecting");
+    bar.wifi("connecting");
+  }
+  assert.equal(bar.state.offline, true);
+  bar.wait();
+  bar.wifi("up");
+  assert.equal(bar.state.offline, false);
+  assert.equal(bar.take(), "summary");
 });
 
 test("a 503 does not check the Wi-Fi; an unanswered request with the Wi-Fi up keeps its backoff", () => {
@@ -244,7 +285,7 @@ test("a 503 does not check the Wi-Fi; an unanswered request with the Wi-Fi up ke
   bar.wait();
   bar.take();
   bar.reply(NETWORK);
-  bar.wifi(true);
+  bar.wifi("up");
   assert.equal(bar.state.dueAt - bar.now, 30_000);
   bar.wait();
   assert.equal(bar.take(), "summary");

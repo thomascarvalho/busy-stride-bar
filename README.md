@@ -53,7 +53,7 @@ The back display spells each one out (`23.4 km`, `3 runs, 2h14, +210 m`), with t
 
 ## Updates
 
-The stats are fetched when the app starts and every 10 minutes after that. When the server does not answer, the bar keeps the last stats on screen: an orange mark in the top right corner says they may be stale, and the back says when they are from. Without Wi-Fi the bar says NO WI-FI and checks again every 30 seconds.
+The stats are fetched when the app starts and every 10 minutes after that. When the server does not answer, the bar keeps the last stats on screen: an orange mark in the top right corner says they may be stale, and the back says when they are from. Without Wi-Fi the bar says NO WI-FI and checks again every 5 seconds. While the bar is still connecting, after it is switched on, the last stats stay on screen and they are fetched as soon as the Wi-Fi is up.
 
 When a new activity comes in, the bar shows it. The app makes no sound.
 
