@@ -1,11 +1,12 @@
-// The stats screens, for both displays: the week, the last 12 weeks, the month, the year, the
-// streak and the last activity. Everything comes from the athlete's Strava activities. Pure.
+// The stats screens, for both displays: the week, the training plan, the last 12 weeks, the month,
+// the year, the streak and the last activity. Everything comes from the athlete's Strava
+// activities, but the plan, from their Runna calendar through the backend. Pure.
 
 import type { DisplayElement, TextElement } from "@shared/device";
 import { dayNumber, weekday, yearProgress } from "../calendar.ts";
-import { formatElevation, formatHours, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../format.ts";
+import { aheadDay, formatElevation, formatHours, formatKm, formatMoving, formatPace, formatSpeed, relativeDay } from "../format.ts";
 import type { Sport } from "../settings.ts";
-import { isRide, type Goals, type LastActivity, type Summary } from "../summary.ts";
+import { isRide, type Goals, type LastActivity, type Plan, type PlanWorkout, type Summary } from "../summary.ts";
 import { back, bars, bigLeft, box, COLORS, context, FRONT, gauge, label, span, STATS_HELP, strip, text, unitAfter } from "./common.ts";
 
 /** What every stats screen is drawn from. */
@@ -388,5 +389,97 @@ export function lastFrame({ summary, today, help = STATS_HELP }: StatsView, page
     ...figure(figures[current]!, color, "LAST", when, COLORS.dim, figures),
     ...pageDots(pages.length, current),
     ...back(lastTitle(last.sport), `${formatKm(last.km)} km${speed === null ? "" : ` at ${speed.value} ${speed.unit}`}`, detail, help),
+  ];
+}
+
+/** The pages of the plan's screen: the next workout, then the race, each when there is one. */
+export type PlanPage = "next" | "race";
+
+export function planPages(plan: Plan | undefined): PlanPage[] {
+  if (plan === undefined) return [];
+  const pages: PlanPage[] = [];
+  if (plan.next !== null) pages.push("next");
+  if (plan.race !== null) pages.push("race");
+  return pages;
+}
+
+/**
+ * How Runna's kinds of workout read: on the front, from the longest wording to the shortest; on
+ * the back, in words. A kind not listed is spelled from its name.
+ */
+const KINDS: Record<string, { front: string[]; back: string }> = {
+  EASY_RUN: { front: ["EASY"], back: "Easy run" },
+  LONG_RUN: { front: ["LONG"], back: "Long run" },
+  INTERVALS: { front: ["INTERVALS", "INTVL"], back: "Intervals" },
+  TEMPO: { front: ["TEMPO"], back: "Tempo" },
+  TIME_TRIAL: { front: ["TIME TRIAL", "TRIAL"], back: "Time trial" },
+  TAPER_INTERVALS: { front: ["TAPER"], back: "Taper intervals" },
+  LEGS_AND_CORE: { front: ["STRENGTH", "CORE"], back: "Strength" },
+  RACE: { front: ["RACE"], back: "Race" },
+};
+
+function kind(type: string): { front: string[]; back: string } {
+  const known = KINDS[type];
+  if (known !== undefined) return known;
+  const words = type.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim().split(" ").filter((word) => word !== "");
+  if (words.length === 0) return { front: ["WORKOUT"], back: "Workout" };
+  const spelled = words.join(" ").toLowerCase();
+  return { front: [words.join(" "), words[0]!, words[0]!.slice(0, 5)], back: spelled.charAt(0).toUpperCase() + spelled.slice(1) };
+}
+
+/** A plan's distance: Runna's are mostly whole kilometres, "7" reads better than "7.0". */
+function planKm(km: number): string {
+  const tenths = Math.round(Math.max(0, km) * 10) / 10;
+  return Number.isInteger(tenths) ? String(tenths) : tenths.toFixed(1);
+}
+
+/** The workout's size: its distance, or for a workout without one (strength), its estimated time. */
+function workoutFigure(workout: PlanWorkout): Figure {
+  if (workout.km !== null && workout.km > 0) return { value: planKm(workout.km), unit: "km" };
+  if (workout.duration_s !== null && workout.duration_s > 0) return formatHours(workout.duration_s);
+  return { value: "--", unit: "" };
+}
+
+function workoutAmount(workout: PlanWorkout): string {
+  if (workout.km !== null && workout.km > 0) return `${planKm(workout.km)} km`;
+  if (workout.duration_s !== null && workout.duration_s > 0) return formatMoving(workout.duration_s);
+  return "";
+}
+
+/**
+ * The training plan, in blue: the next workout (its distance or time, the day, its kind), then the
+ * race (the days left, its distance). The plan's progress fills the bottom row.
+ */
+export function planFrame({ summary, today, help = STATS_HELP }: StatsView, pageIndex: number): DisplayElement[] {
+  const plan = summary.plan;
+  const pages = planPages(plan);
+  if (plan === undefined || pages.length === 0) return [];
+  const page = pages[pageIndex % pages.length]!;
+  const { done, total } = plan.progress;
+  const progress = total > 0 ? gauge(done, total, COLORS.plan) : [];
+
+  if (page === "next") {
+    const next = plan.next!;
+    const day = dayNumber(next.date);
+    const { front, back: words } = kind(next.type);
+    const amount = workoutAmount(next);
+    const when = [day === null ? "" : longDate(day), plan.week === null ? "" : `week ${plan.week.index} of ${plan.week.total}`].filter((part) => part !== "");
+    return [
+      ...figure(workoutFigure(next), COLORS.plan, day === null ? "NEXT" : aheadDay(day, today), front, COLORS.dim),
+      ...progress,
+      ...back("NEXT", amount === "" ? words : `${words}, ${amount}`, when.join(", "), help),
+    ];
+  }
+
+  const race = plan.race!;
+  const day = dayNumber(race.date);
+  const shown: Figure =
+    race.days > 0 ? { value: String(race.days), unit: race.days === 1 ? "day" : "days" } : race.km !== null && race.km > 0 ? { value: planKm(race.km), unit: "km" } : { value: "--", unit: "" };
+  const lines = race.days > 0 ? (race.km !== null && race.km > 0 ? [`${planKm(race.km)} KM`] : []) : ["TODAY"];
+  const detail = [day === null ? "" : longDate(day), race.km !== null && race.km > 0 ? `${planKm(race.km)} km` : "", total > 0 ? `${done} of ${total} workouts done` : ""].filter((part) => part !== "");
+  return [
+    ...figure(shown, COLORS.plan, "RACE", lines, COLORS.dim),
+    ...progress,
+    ...back("RACE", race.days > 0 ? `In ${race.days} ${race.days === 1 ? "day" : "days"}` : "Today", detail.join(", "), help),
   ];
 }

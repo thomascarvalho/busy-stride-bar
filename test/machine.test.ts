@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Reply } from "../src/api.ts";
 import { dayNumber } from "../src/calendar.ts";
 import { demoSummary } from "../src/demo.ts";
-import { backoff, boot, HELLO_MS, REFRESH_MS, step, WIFI_GRACE_MS, wakeAt, type Request, type State, type Wifi } from "../src/machine.ts";
+import { backoff, boot, HELLO_MS, REFRESH_MS, STATS, step, WIFI_GRACE_MS, wakeAt, type Request, type State, type Wifi } from "../src/machine.ts";
 import { EMPTY } from "../src/storage.ts";
 
 const TOKEN = "c".repeat(43);
@@ -324,8 +324,8 @@ test("a new activity shows the last activity; the first summary does not", () =>
   const newer = { ...SUMMARY, last: { ...SUMMARY.last!, id: "777" } };
   bar.wait();
   bar.reply({ type: "summary", summary: newer });
-  assert.equal(bar.state.index, 5, "the last activity's screen");
-  assert.equal(bar.state.index, 5, "the last activity's screen");
+  assert.equal(bar.state.index, STATS.indexOf("last"), "the last activity's screen");
+  assert.equal(bar.state.index, STATS.indexOf("last"), "the last activity's screen");
   assert.equal(bar.state.shownAt, bar.now);
   assert.equal((bar.saved[bar.saved.length - 1] as { last_activity_id: string }).last_activity_id, "777");
 
@@ -338,7 +338,7 @@ test("a new activity shows the last activity; the first summary does not", () =>
 test("a stored last activity is compared with the first summary after launch", () => {
   const bar = new Bar({ device_token: OLD, last_activity_id: "old", last_summary: SUMMARY });
   bar.reply({ type: "summary", summary: { ...SUMMARY, last: { ...SUMMARY.last!, pr_count: 0 } } });
-  assert.equal(bar.state.index, 5, "the last activity's screen");
+  assert.equal(bar.state.index, STATS.indexOf("last"), "the last activity's screen");
 });
 
 test("pairing again forgets the last activity: no chime for the new account's first summary", () => {

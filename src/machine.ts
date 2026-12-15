@@ -100,7 +100,7 @@ export interface Step {
  * The stats screens the wheel goes through. One whose data the summary lacks (a summary from
  * before it existed) is skipped.
  */
-export const STATS = ["week", "weeks", "month", "year", "streak", "last"] as const;
+export const STATS = ["week", "plan", "weeks", "month", "year", "streak", "last"] as const;
 export type StatsScreen = (typeof STATS)[number];
 /** Where a new activity sends the screens. */
 const LAST_INDEX = STATS.indexOf("last");

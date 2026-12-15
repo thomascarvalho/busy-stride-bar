@@ -7,7 +7,7 @@ import type { Goals, Summary } from "../summary.ts";
 import { box, COLORS, FRONT } from "./common.ts";
 import { confirmFrame, helloFrame, offlineFrame, unlinkingFrame, waitingFrame } from "./messages.ts";
 import { pairingFrame, pairingPage } from "./pairing.ts";
-import { lastFrame, lastPages, monthFrame, monthPages, streakFrame, trendFrame, weekFrame, yearFrame, yearPages } from "./stats.ts";
+import { lastFrame, lastPages, monthFrame, monthPages, planFrame, planPages, streakFrame, trendFrame, weekFrame, yearFrame, yearPages } from "./stats.ts";
 
 /** The month, the year and the last activity cycle through their pages at this pace: long enough to read each one. */
 export const PAGE_MS = 5000;
@@ -36,8 +36,12 @@ export interface Context {
   sport?: Sport;
 }
 
-/** Whether the summary has the data a screen needs: one from before the 12 weeks, the month or the streak lacks them. */
+/**
+ * Whether the summary has the data a screen needs: one from before the 12 weeks, the month or the
+ * streak lacks them; the plan's screen needs a Runna plan with a workout or a race still ahead.
+ */
 export function hasData(screen: StatsScreen, summary: Summary): boolean {
+  if (screen === "plan") return summary.plan !== undefined && planPages(summary.plan).length > 0;
   if (screen === "weeks") return summary.weeks !== undefined;
   if (screen === "month") return summary.month !== undefined;
   if (screen === "streak") return summary.streak !== undefined;
@@ -120,6 +124,7 @@ export function frame(state: State, { now, today, offsetMinutes, address, goals,
   });
 
   if (screen === "week") return still_(weekFrame(view));
+  if (screen === "plan") return paged(planPages(state.summary.plan).length, (page) => planFrame(view, page));
   if (screen === "weeks") return still_(trendFrame(view));
   if (screen === "month") return paged(monthPages(state.summary).length, (page) => monthFrame(view, page));
   if (screen === "streak") return still_(streakFrame(view));

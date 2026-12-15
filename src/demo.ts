@@ -50,7 +50,17 @@ function demoMonth(today: number, kind: "run" | "ride"): Pick<Summary, "month" |
   return { month, month_days, months };
 }
 
-/** A runner's week, 12 weeks, month and year, with a 10.2 km run yesterday that set two PRs. */
+/** The demo runner's Runna plan: an easy 7 km the day after tomorrow, a half marathon in 45 days. */
+function demoPlan(today: number): NonNullable<Summary["plan"]> {
+  return {
+    next: { date: dateOf(today + 2), week: 9, type: "EASY_RUN", km: 7, duration_s: 2700 },
+    race: { date: dateOf(today + 45), km: 21.1, days: 45 },
+    week: { index: 9, total: 16 },
+    progress: { done: 30, total: 70 },
+  };
+}
+
+/** A runner's week, 12 weeks, month and year, with a 10.2 km run yesterday that set two PRs, and a training plan. */
 export function demoSummary(today: number): Summary {
   return {
     v: 1,
@@ -74,6 +84,7 @@ export function demoSummary(today: number): Summary {
       achievements: 5,
       kudos: 14,
     },
+    plan: demoPlan(today),
   };
 }
 

@@ -59,6 +59,19 @@ export function relativeDay(day: number, today: number): string[] {
   return [`${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`];
 }
 
+/**
+ * When a workout still ahead is: "TODAY", "TMRW", a weekday within the week, then "25 DEC". A date
+ * already past (a summary from yesterday) reads as today.
+ */
+export function aheadDay(day: number, today: number): string {
+  const ahead = day - today;
+  if (ahead <= 0) return "TODAY";
+  if (ahead === 1) return "TMRW";
+  if (ahead < 7) return WEEKDAYS[weekday(day)]!;
+  const date = new Date(day * 86_400_000);
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+}
+
 /** "1 activity", "3 activities". */
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;

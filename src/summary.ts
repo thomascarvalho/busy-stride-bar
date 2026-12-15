@@ -22,6 +22,31 @@ export interface Summary {
   ytd: { km: number; count: number; elev_m?: number; moving_s?: number; longest_km?: number; longest_date?: string | null };
   /** Null until the athlete has an activity of the chosen sport. */
   last: LastActivity | null;
+  /** The athlete's Runna training plan, when they gave the backend their Runna calendar. */
+  plan?: Plan;
+}
+
+/** A workout of the plan, as Runna names it. */
+export interface PlanWorkout {
+  /** Its local date, YYYY-MM-DD. */
+  date: string;
+  /** The plan's week it belongs to. */
+  week: number;
+  /** Runna's kind of workout: "EASY_RUN", "LONG_RUN", "INTERVALS", "LEGS_AND_CORE"... */
+  type: string;
+  km: number | null;
+  /** Runna's estimate. */
+  duration_s: number | null;
+}
+
+export interface Plan {
+  /** The first workout still ahead, today's included. */
+  next: PlanWorkout | null;
+  /** The plan's race, and the days left until it. */
+  race: { date: string; km: number | null; days: number } | null;
+  week: { index: number; total: number } | null;
+  /** Plan workouts done, out of all of them. */
+  progress: { done: number; total: number };
 }
 
 export interface LastActivity {
@@ -106,6 +131,8 @@ export function readSummary(raw: unknown): Summary | null {
   }
   if (isNumber(ytd.moving_s)) summary.ytd.moving_s = ytd.moving_s;
   if (isNumber(ytd.elev_m)) summary.ytd.elev_m = ytd.elev_m;
+  const plan = readPlan(raw.plan);
+  if (plan !== null) summary.plan = plan;
   if (isNumber(ytd.longest_km)) {
     summary.ytd.longest_km = ytd.longest_km;
     summary.ytd.longest_date = typeof ytd.longest_date === "string" ? ytd.longest_date : null;
@@ -114,6 +141,32 @@ export function readSummary(raw: unknown): Summary | null {
 }
 
 const isCount = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value >= 0;
+const isNumberOrNull = (value: unknown): value is number | null => value === null || (isNumber(value) && value >= 0);
+
+/** The plan, whole and well formed, or null: the plan's screen is then skipped, the rest of the summary kept. */
+function readPlan(raw: unknown): Plan | null {
+  if (!isObject(raw)) return null;
+  const { next, race, week, progress } = raw;
+  if (!isObject(progress) || !isCount(progress.done) || !isCount(progress.total)) return null;
+
+  let workout: PlanWorkout | null = null;
+  if (next !== null) {
+    if (!isObject(next) || typeof next.date !== "string" || !isCount(next.week) || typeof next.type !== "string") return null;
+    if (!isNumberOrNull(next.km) || !isNumberOrNull(next.duration_s)) return null;
+    workout = { date: next.date, week: next.week, type: next.type, km: next.km, duration_s: next.duration_s };
+  }
+  let ahead: Plan["race"] = null;
+  if (race !== null) {
+    if (!isObject(race) || typeof race.date !== "string" || !isNumberOrNull(race.km) || !isCount(race.days)) return null;
+    ahead = { date: race.date, km: race.km, days: race.days };
+  }
+  let weeks: Plan["week"] = null;
+  if (week !== null) {
+    if (!isObject(week) || !isCount(week.index) || !isCount(week.total)) return null;
+    weeks = { index: week.index, total: week.total };
+  }
+  return { next: workout, race: ahead, week: weeks, progress: { done: progress.done, total: progress.total } };
+}
 
 /** An array of exactly `length` finite numbers, or null. */
 function numbers(value: unknown, length: number): number[] | null {
