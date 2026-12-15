@@ -143,7 +143,7 @@ export function readSummary(raw: unknown): Summary | null {
 const isCount = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value >= 0;
 const isNumberOrNull = (value: unknown): value is number | null => value === null || (isNumber(value) && value >= 0);
 
-/** The plan, whole and well formed, or null: the plan's screen is then skipped, the rest of the summary kept. */
+/** The plan, whole and well formed, or null: the plan's screens are then skipped, the rest of the summary kept. */
 function readPlan(raw: unknown): Plan | null {
   if (!isObject(raw)) return null;
   const { next, race, week, progress } = raw;

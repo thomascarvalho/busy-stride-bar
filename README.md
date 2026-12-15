@@ -26,12 +26,13 @@ The bar never talks to Strava. A small server, the Stride Bar backend, holds the
 
 ## Screens
 
-Turn the wheel to go from one to the next. Each screen has its own colour: the week orange, the training plan blue, the 12 weeks violet, the month cyan, the year gold, the streak green, the last activity pink.
+Turn the wheel to go from one to the next. Each screen has its own colour: the week orange, the training plan's next workout and race blue, the 12 weeks violet, the month cyan, the year gold, the streak green, the last activity pink.
 
 | Screen | Front |
 | --- | --- |
 | Week | the week's kilometres, and each day from Monday as a bar, today in white, a dot for a day without |
-| Training plan | only with a Runna plan (below): the next workout's distance, or its time for a strength session, with its day (`TODAY`, `TMRW`, `THU`) and kind (`EASY`, `LONG`, `TEMPO`...), then the days left until the race; the plan's progress along the bottom |
+| Next workout | only with a Runna plan (below): `NEXT`, the workout's distance, or its time for a strength session, with its day and kind (`THU EASY`, `TMRW LONG`); the plan's progress along the bottom |
+| Race | only with a Runna plan that has one: the days left until it (`82 days`), `RACE` and its distance |
 | 12 weeks | `24 KM` over `WEEKLY AVG`, the average of the complete weeks, and the last 12 weeks as a small chart on the right, the current one in white, over a dim line at the average's height |
 | Month | in cyan, three pages of 5 seconds: the month's kilometres and how many runs, the metres climbed, the hours on the move; a dot per day so far along the bottom, cyan on the days with a run, white for today |
 | Year | in gold, the same three pages for the year; a segment per month so far along the bottom, gold for the months with a run, white for this one |

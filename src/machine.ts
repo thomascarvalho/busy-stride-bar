@@ -100,14 +100,15 @@ export interface Step {
  * The stats screens the wheel goes through. One whose data the summary lacks (a summary from
  * before it existed) is skipped.
  */
-export const STATS = ["week", "plan", "weeks", "month", "year", "streak", "last"] as const;
+export const STATS = ["week", "next", "race", "weeks", "month", "year", "streak", "last"] as const;
 export type StatsScreen = (typeof STATS)[number];
 /**
  * Whether the summary has what a screen shows: one cached before the 12 weeks, the month or the
- * streak lacks them; the plan's screen needs a Runna plan with a workout or a race ahead.
+ * streak lacks them; the next workout and the race need a Runna plan with one ahead.
  */
 export function shows(screen: StatsScreen, summary: Summary): boolean {
-  if (screen === "plan") return summary.plan !== undefined && (summary.plan.next !== null || summary.plan.race !== null);
+  if (screen === "next") return summary.plan !== undefined && summary.plan.next !== null;
+  if (screen === "race") return summary.plan !== undefined && summary.plan.race !== null;
   if (screen === "weeks") return summary.weeks !== undefined;
   if (screen === "month") return summary.month !== undefined;
   if (screen === "streak") return summary.streak !== undefined;

@@ -237,7 +237,9 @@ test("without a Runna plan, the wheel and the rotation go past the plan's screen
   // With a plan, its screen comes right after the week.
   const planned = new Bar({ device_token: OLD, last_activity_id: null, last_summary: SUMMARY });
   planned.state = step(planned.state, { type: "wheel", step: 1 }, planned.now).state;
-  assert.equal(STATS[planned.state.index], "plan");
+  assert.equal(STATS[planned.state.index], "next");
+  planned.state = step(planned.state, { type: "wheel", step: 1 }, planned.now).state;
+  assert.equal(STATS[planned.state.index], "race");
 });
 
 const NETWORK: Reply = { type: "failed", reason: "offline", network: true };

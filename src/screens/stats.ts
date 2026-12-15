@@ -1,5 +1,5 @@
-// The stats screens, for both displays: the week, the training plan, the last 12 weeks, the month,
-// the year, the streak and the last activity. Everything comes from the athlete's Strava
+// The stats screens, for both displays: the week, the next workout and the race of the training
+// plan, the last 12 weeks, the month, the year, the streak and the last activity. Everything comes from the athlete's Strava
 // activities, but the plan, from their Runna calendar through the backend. Pure.
 
 import type { DisplayElement, TextElement } from "@shared/device";
@@ -392,17 +392,6 @@ export function lastFrame({ summary, today, help = STATS_HELP }: StatsView, page
   ];
 }
 
-/** The pages of the plan's screen: the next workout, then the race, each when there is one. */
-export type PlanPage = "next" | "race";
-
-export function planPages(plan: Plan | undefined): PlanPage[] {
-  if (plan === undefined) return [];
-  const pages: PlanPage[] = [];
-  if (plan.next !== null) pages.push("next");
-  if (plan.race !== null) pages.push("race");
-  return pages;
-}
-
 /**
  * How Runna's kinds of workout read: on the front, from the longest wording to the shortest; on
  * the back, in words. A kind not listed is spelled from its name.
@@ -414,7 +403,7 @@ const KINDS: Record<string, { front: string[]; back: string }> = {
   TEMPO: { front: ["TEMPO"], back: "Tempo" },
   TIME_TRIAL: { front: ["TIME TRIAL", "TRIAL"], back: "Time trial" },
   TAPER_INTERVALS: { front: ["TAPER"], back: "Taper intervals" },
-  LEGS_AND_CORE: { front: ["STRENGTH", "CORE"], back: "Strength" },
+  LEGS_AND_CORE: { front: ["STRENGTH", "GYM"], back: "Strength" },
   RACE: { front: ["RACE"], back: "Race" },
 };
 
@@ -447,40 +436,48 @@ function workoutAmount(workout: PlanWorkout): string {
 }
 
 /**
- * The training plan, in blue: the next workout (its distance or time, the day, its kind), then the
- * race (the days left, its distance). The plan's progress fills the bottom row.
+ * The next workout of the training plan, in blue: NEXT, its distance (or its time, for a strength
+ * session) big, and its day and kind ("THU EASY"). The plan's progress fills the bottom row.
  */
-export function planFrame({ summary, today, help = STATS_HELP }: StatsView, pageIndex: number): DisplayElement[] {
+export function nextFrame({ summary, today, help = STATS_HELP }: StatsView): DisplayElement[] {
   const plan = summary.plan;
-  const pages = planPages(plan);
-  if (plan === undefined || pages.length === 0) return [];
-  const page = pages[pageIndex % pages.length]!;
-  const { done, total } = plan.progress;
-  const progress = total > 0 ? gauge(done, total, COLORS.plan) : [];
+  if (plan === undefined || plan.next === null) return [];
+  const next = plan.next;
+  const day = dayNumber(next.date);
+  const { front, back: words } = kind(next.type);
+  // The day always, the kind when it fits, from its longest wording to its shortest.
+  const when = day === null ? "" : aheadDay(day, today);
+  const lines = when === "" ? front : [...front.map((wording) => `${when} ${wording}`), when];
+  const amount = workoutAmount(next);
+  const detail = [day === null ? "" : longDate(day), plan.week === null ? "" : `week ${plan.week.index} of ${plan.week.total}`].filter((part) => part !== "");
+  return [
+    ...figure(workoutFigure(next), COLORS.plan, "NEXT", lines, COLORS.dim),
+    ...planProgress(plan),
+    ...back("NEXT", amount === "" ? words : `${words}, ${amount}`, detail.join(", "), help),
+  ];
+}
 
-  if (page === "next") {
-    const next = plan.next!;
-    const day = dayNumber(next.date);
-    const { front, back: words } = kind(next.type);
-    const amount = workoutAmount(next);
-    const when = [day === null ? "" : longDate(day), plan.week === null ? "" : `week ${plan.week.index} of ${plan.week.total}`].filter((part) => part !== "");
-    return [
-      ...figure(workoutFigure(next), COLORS.plan, day === null ? "NEXT" : aheadDay(day, today), front, COLORS.dim),
-      ...progress,
-      ...back("NEXT", amount === "" ? words : `${words}, ${amount}`, when.join(", "), help),
-    ];
-  }
-
-  const day = dayNumber(plan.race!.date);
+/** The plan's race, in blue: the days left big, RACE, its distance; on the day, its distance and TODAY. */
+export function raceFrame({ summary, today, help = STATS_HELP }: StatsView): DisplayElement[] {
+  const plan = summary.plan;
+  if (plan === undefined || plan.race === null) return [];
+  const day = dayNumber(plan.race.date);
   // Counted from the race's date when it reads: a summary from yesterday still counts down right.
-  const race = { ...plan.race!, days: day === null ? plan.race!.days : Math.max(0, day - today) };
-  const shown: Figure =
-    race.days > 0 ? { value: String(race.days), unit: race.days === 1 ? "day" : "days" } : race.km !== null && race.km > 0 ? { value: planKm(race.km), unit: "km" } : { value: "--", unit: "" };
-  const lines = race.days > 0 ? (race.km !== null && race.km > 0 ? [`${planKm(race.km)} KM`] : []) : ["TODAY"];
-  const detail = [day === null ? "" : longDate(day), race.km !== null && race.km > 0 ? `${planKm(race.km)} km` : "", total > 0 ? `${done} of ${total} workouts done` : ""].filter((part) => part !== "");
+  const race = { ...plan.race, days: day === null ? plan.race.days : Math.max(0, day - today) };
+  const km = race.km !== null && race.km > 0 ? planKm(race.km) : null;
+  const shown: Figure = race.days > 0 ? { value: String(race.days), unit: race.days === 1 ? "day" : "days" } : km !== null ? { value: km, unit: "km" } : { value: "--", unit: "" };
+  const lines = race.days > 0 ? (km === null ? [] : [`${km} KM`]) : ["TODAY"];
+  const { done, total } = plan.progress;
+  const detail = [day === null ? "" : longDate(day), km === null ? "" : `${km} km`, total > 0 ? `${done} of ${total} workouts done` : ""].filter((part) => part !== "");
   return [
     ...figure(shown, COLORS.plan, "RACE", lines, COLORS.dim),
-    ...progress,
+    ...planProgress(plan),
     ...back("RACE", race.days > 0 ? `In ${race.days} ${race.days === 1 ? "day" : "days"}` : "Today", detail.join(", "), help),
   ];
+}
+
+/** The plan's workouts done, as a gauge along the bottom row. */
+function planProgress(plan: Plan): DisplayElement[] {
+  const { done, total } = plan.progress;
+  return total > 0 ? gauge(done, total, COLORS.plan) : [];
 }

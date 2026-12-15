@@ -66,17 +66,18 @@ test("offline, every view gives way to NO WI-FI", () => {
 });
 
 test("the screens in order, and one without data gives way to the next", () => {
-  const order = [0, 1, 2, 3, 4, 5, 6, 7, -1].map((i) => screenAt(i, SUMMARY));
-  assert.deepEqual(order, ["week", "plan", "weeks", "month", "year", "streak", "last", "week", "last"]);
+  const order = [0, 1, 2, 3, 4, 5, 6, 7, 8, -1].map((i) => screenAt(i, SUMMARY));
+  assert.deepEqual(order, ["week", "next", "race", "weeks", "month", "year", "streak", "last", "week", "last"]);
 
   // A summary from before the charts: no 12 weeks, month or streak; no Runna plan.
   const old = { ...SUMMARY, weeks: undefined, month: undefined, streak: undefined, plan: undefined };
   assert.equal(hasData("weeks", old), false);
-  assert.equal(hasData("plan", old), false);
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((i) => screenAt(i, old)), ["week", "year", "year", "year", "year", "last", "last"]);
+  assert.equal(hasData("next", old), false);
+  assert.equal(hasData("race", old), false);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((i) => screenAt(i, old)), ["week", "year", "year", "year", "year", "year", "last", "last"]);
 
-  const titles = [0, 1, 2, 3, 4, 5, 6].map((index) => backText(frame(stats({ index }), context).elements, "b_title"));
-  assert.deepEqual(titles, ["THIS WEEK", "NEXT", "12 WEEKS", "NOVEMBER", "THIS YEAR", "STREAK", "LAST RUN"]);
+  const titles = [0, 1, 2, 3, 4, 5, 6, 7].map((index) => backText(frame(stats({ index }), context).elements, "b_title"));
+  assert.deepEqual(titles, ["THIS WEEK", "NEXT", "RACE", "12 WEEKS", "NOVEMBER", "THIS YEAR", "STREAK", "LAST RUN"]);
 });
 
 test("rotating: 15 s a screen, the last activity long enough for its three pages", () => {
