@@ -468,7 +468,7 @@ export function raceFrame({ summary, today, help = STATS_HELP }: StatsView): Dis
   const shown: Figure = race.days > 0 ? { value: String(race.days), unit: race.days === 1 ? "day" : "days" } : km !== null ? { value: km, unit: "km" } : { value: "--", unit: "" };
   const lines = race.days > 0 ? (km === null ? [] : [`${km} KM`]) : ["TODAY"];
   const { done, total } = plan.progress;
-  const detail = [day === null ? "" : longDate(day), km === null ? "" : `${km} km`, total > 0 ? `${done} of ${total} workouts done` : ""].filter((part) => part !== "");
+  const detail = [day === null ? "" : longDate(day), km === null ? "" : `${km} km`, total > 0 ? `${done}/${total} done` : ""].filter((part) => part !== "");
   return [
     ...figure(shown, COLORS.plan, "RACE", lines, COLORS.dim),
     ...planProgress(plan),

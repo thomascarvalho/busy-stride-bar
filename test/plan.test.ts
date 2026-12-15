@@ -94,7 +94,7 @@ test("a strength day shows its duration, the race its countdown", () => {
   assert.deepEqual([textOf(race, "big"), textOf(race, "unit"), textOf(race, "label"), textOf(race, "context")], ["82", "days", "RACE", "21.1 KM"]);
   assert.equal(textOf(race, "b_title"), "RACE");
   assert.equal(textOf(race, "b_value"), "In 82 days");
-  assert.equal(textOf(race, "b_detail"), "Sun 7 Mar, 21.1 km, 14 of 59 workouts done");
+  assert.equal(textOf(race, "b_detail"), "Sun 7 Mar, 21.1 km, 14/59 done");
 
   const raceDay = raceFrame(view({ ...PLAN, next: null, race: { date: dateOf(TODAY), km: 42.2, days: 0 } }));
   assert.deepEqual([textOf(raceDay, "big"), textOf(raceDay, "unit"), textOf(raceDay, "label"), textOf(raceDay, "context")], ["42.2", "km", "RACE", "TODAY"]);
@@ -123,7 +123,10 @@ test("every kind of workout, distance, duration and day fits the front, the day 
           assertFits(next, `next ${what}`);
           assert.equal(textOf(next, "label"), "NEXT", what);
           assert.ok(textOf(next, "context") !== undefined, `${what}: the day is shown`);
-          assertFits(raceFrame(view(plan)), `race ${what}`);
+          const race = raceFrame(view(plan));
+          assertFits(race, `race ${what}`);
+          // The back's detail line in `small` stays clear of the system icons (x <= 144): about 38 characters.
+          for (const frame of [next, race]) assert.ok((textOf(frame, "b_detail") ?? "").length <= 38, `${what}: "${textOf(frame, "b_detail")}" is too long for the back`);
         }
       }
     }
